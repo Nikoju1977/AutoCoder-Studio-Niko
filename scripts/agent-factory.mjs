@@ -29,7 +29,7 @@ export function choose(order,attempt){
 const sha=s=>createHash('sha256').update(s).digest('hex');
 function run(bin,args,cwd,env,timeout=30000){
  const x=spawnSync(bin,args,{cwd,env,timeout,encoding:'utf8',maxBuffer:8*1024*1024,shell:false,stdio:['ignore','pipe','pipe']});
- return {ok:x.status===0&&!x.error,out:x.stdout||'',error:x.error?.code};
+ return {ok:x.status===0&&!x.error,out:x.stdout||'',error:x.error?.code,err:x.stderr||'',code:x.status};
 }
 function git(args,cwd,env){const x=run('git',['-c','core.hooksPath=/dev/null',...args],cwd,env);if(!x.ok)throw Error('git '+args[0]+' failed');return x.out;}
 export function mission({task,order,source,output,env=process.env}){
@@ -53,7 +53,7 @@ export function mission({task,order,source,output,env=process.env}){
    git(['checkout','--detach',head],work,base);
    git(['remote','remove','origin'],work,base);
    const x=run(a.bin,a.args(p.task+'\nModify only project files. Do not publish, push, alter CI, or access secrets. Stop when done.',model),work,e,180000);
-   if(!x.ok)return {status:x.error==='ETIMEDOUT'?'timeout':'failed'};
+   if(!x.ok){if(env.NIKO_SYNTHETIC_DIAGNOSTICS==='1')console.error(engine+' exit '+x.code+' '+(x.err+' '+x.out).slice(-2000));return {status:x.error==='ETIMEDOUT'?'timeout':'failed'};}
    if(git(['rev-parse','HEAD'],work,base).trim()!==head)return {status:'unexpected_commit'};
    git(['add','-A'],work,base);
    const paths=git(['diff','--cached','--name-only','-z'],work,base).split('\0').filter(Boolean);
