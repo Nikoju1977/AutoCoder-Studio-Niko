@@ -1,0 +1,64 @@
+name: Ollama — 50 independent code proofs
+on:
+  push:
+    branches: ['feature/local-agentic-ollama']
+    paths: ['.github/workflows/ollama-50-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ollama-50-proof
+  cancel-in-progress: false
+jobs:
+  inference:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        trial: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_LOADED_MODELS: '1'
+      NIKO_OLLAMA_MODEL: qwen2.5-coder:7b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Ollama distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 2 --max-time 420 https://github.com/ollama/ollama/releases/download/v0.40.18/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          echo "b82649006cb5b54ed1237fa2d1a26a7f939a4fd03150033759acbff7ff315adf  $RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+      - name: Start local-only engine
+        run: |
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Download coding model
+        run: ollama pull "$NIKO_OLLAMA_MODEL"
+      - name: Real twelve-role code modification proof
+        run: node scripts/ollama-code-proof.mjs
+      - name: Local agent regression tests
+        if: always()
+        run: node --test tests/agentic-pro.test.mjs
+      - name: Preserve server diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ollama-code-diagnostics-${{ matrix.trial }}
+          path: ${{ runner.temp }}/ollama.log
+          if-no-files-found: ignore
