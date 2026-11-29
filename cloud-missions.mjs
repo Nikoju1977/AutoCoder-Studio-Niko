@@ -13,3 +13,14 @@ export async function readMissionSource(id,{fetchImpl=globalThis.fetch}={}){
  const content=await r.text();if(!content||new TextEncoder().encode(content).length>10000)throw Error('Source exceeds context budget');
  return {url,file:{name:'source.md',content}};
 }
+
+export function missionBrief(id){
+ const m=mission(id);
+ const criteria={
+ vehicles:"Conserver les huit chassis, leur encombrement de collision, leur empattement, le garage et la conduite. Proposer des volumes sculptes, des jantes ajourees, des feux et des materiaux PBR. Aucun telechargement de modele sans licence verifiee. Tests WebGL, selection des huit chassis, budget GPU.",
+ characters:"Conserver les profils personnalises et les animations. Proposer des ameliorations de maillage, anatomie et textures avec budget GPU. Tests d'import, animation et changement de profil.",
+ audio:"Conserver les huit signatures, les volumes independants et les flux HTTPS autorises. Tests de parametres finis et lecture navigateur; aucune station sans autorisation.",
+ landscape:"Conserver les donnees IGN et OSM, les lots instancies et la qualite adaptative. Tests de geometrie, memoire et rendu; distinguer photos et synthese."
+ };
+ return {goal:m.goal,criteria:criteria[id],stage:"design_review_only",constraints:"Source partielle publique; pas de modification ni execution automatique. Les licences declarees ne prouvent pas la compatibilite. Les tests proposes devront etre executes avant publication."};
+}
