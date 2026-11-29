@@ -73,7 +73,7 @@ test('malformed output and permanent transport failure stop immediately',async()
 test('bounded upstream reviews and document reach downstream roles',async()=>{
  const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role,files:context})=>{
  if(role==='innovator')assert.equal(JSON.parse(context.find(x=>x.name==='agent-review-context.json').content).length,5);
- if(role==='release'){assert(context.some(x=>x.name==='design-proposal.md'));assert(JSON.parse(context.find(x=>x.name==='agent-review-context.json').content).some(x=>x.role==='security'));}
+ if(role==='release'){assert(context.some(x=>x.name==='design-proposal.md'));assert(!context.some(x=>x.name==='agent-review-context.json'));}
  return designReply(role);}});
  assert.deepEqual(r.completedRoles,roles);assert.equal(r.status,'review_required');
 });
@@ -238,3 +238,12 @@ test('persistent truncation blocks without a third inference or proposal',async(
  let n=0;const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>{if(role==='critic'){n++;throw Object.assign(Error('Truncated inference response'),{name:'InferenceLengthError'});}return designReply(role);}});
  assert.equal(n,2);assert.equal(r.status,'blocked');assert.equal(r.reason,'Truncated inference response');assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
 });
+
+ test('final reviewers inspect candidate independently and retain individual vetoes',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role,files:context,prompt})=>{
+ if(['critic','security','quality','release'].includes(role)){assert(!context.some(f=>f.name==='agent-review-context.json'));assert(context.some(f=>f.name==='design-proposal.md'));assert.match(prompt,/Autorisations explicites du moteur/);}
+ if(role==='security')return artifact('review.json','{"accept":false,"note":"Risque concret"}');
+ return designReply(role);
+ }});
+ assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);assert.equal(r.calls,12);
+ });
