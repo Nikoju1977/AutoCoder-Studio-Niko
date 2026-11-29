@@ -12,7 +12,7 @@ concurrency:
 jobs:
   inference:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       OLLAMA_HOST: 127.0.0.1:11434
       OLLAMA_NO_CLOUD: '1'
@@ -47,7 +47,11 @@ jobs:
         run: ollama pull "$NIKO_OLLAMA_MODEL"
       - name: Real structured inference through Code Mode Pro
         run: node scripts/ollama-proof.mjs
+      - name: Download intermediate model for full-team proof
+        run: ollama pull qwen2.5-coder:3b
       - name: Real twelve-role design orchestration proof
+        env:
+          NIKO_OLLAMA_MODEL: qwen2.5-coder:3b
         run: node scripts/ollama-team-proof.mjs
       - name: Local agent regression tests
         if: always()
