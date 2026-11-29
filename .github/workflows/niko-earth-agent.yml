@@ -54,8 +54,8 @@ jobs:
             assert.equal(acceptFix(initial,{...p,lat:1,time:122000}).distance,0);
           });
           JS
-          node --experimental-strip-types --test "$ROOT/source/photoreal/test-radar.mts"
-          if node --experimental-strip-types --test "$ROOT/source/photoreal/test-boundary.mts" > "$ROOT/evidence/before.log" 2>&1; then
+          node --experimental-strip-types --test --test-reporter=tap "$ROOT/source/photoreal/test-radar.mts"
+          if node --experimental-strip-types --test --test-reporter=tap "$ROOT/source/photoreal/test-boundary.mts" > "$ROOT/evidence/before.log" 2>&1; then
             cat "$ROOT/evidence/before.log"; echo "Baseline unexpectedly passes"; exit 1
           fi
           cat "$ROOT/evidence/before.log"
@@ -80,6 +80,7 @@ jobs:
             fi
           done
           test -s "$ROOT/evidence/candidate.patch"
+          cat "$ROOT/evidence/candidate.patch"
           cd "$ROOT/agent"
           git apply --check "$ROOT/evidence/candidate.patch"
           git apply "$ROOT/evidence/candidate.patch"
@@ -92,7 +93,7 @@ jobs:
           set -euo pipefail
           ROOT="$RUNNER_TEMP/earth-agent"
           docker pull node:24-bookworm-slim
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/source:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types --test photoreal/test-radar.mts photoreal/test-boundary.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/source:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types --test --test-reporter=tap photoreal/test-radar.mts photoreal/test-boundary.mts 2>&1 | tee "$ROOT/evidence/after.log"
           echo "NIKO_EARTH_AGENT_REGRESSION_PASSED"
       - name: Save patch and evidence
         if: always()
