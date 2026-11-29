@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 export const adapters={
- opencode:{bin:'opencode',args:(task,model)=>['run','--format','json','--model',model,task]},
+ opencode:{bin:'opencode',args:(task,model)=>['run','--standalone','--format','json','--model',model,task]},
  openhands:{bin:'openhands',args:task=>['--headless','-t',task]},
  goose:{bin:'goose',args:task=>['run','--no-session','-t',task]},
  mini:{bin:'mini',args:task=>['--yolo','--task',task]}
@@ -47,7 +47,7 @@ export function mission({task,order,source,output,env=process.env}){
    const model=env.NIKO_OPENCODE_MODEL;
    if(engine==='opencode'&&!model)return {status:'unconfigured'};
    const e={...base,HOME:home,XDG_CONFIG_HOME:join(home,'config'),XDG_CACHE_HOME:join(home,'cache')};
-   for(const k of ['OPENAI_API_KEY','ANTHROPIC_API_KEY','MISTRAL_API_KEY','OPENROUTER_API_KEY','OPENAI_BASE_URL','LLM_API_KEY','LLM_MODEL','LLM_BASE_URL','GOOSE_PROVIDER','GOOSE_MODEL','MSWEA_MODEL_NAME','OLLAMA_HOST'])if(env[k])e[k]=env[k];
+   for(const k of ['OPENCODE_API_KEY','OPENAI_API_KEY','ANTHROPIC_API_KEY','MISTRAL_API_KEY','OPENROUTER_API_KEY','OPENAI_BASE_URL','LLM_API_KEY','LLM_MODEL','LLM_BASE_URL','GOOSE_PROVIDER','GOOSE_MODEL','MSWEA_MODEL_NAME','OLLAMA_HOST'])if(env[k])e[k]=env[k];
    if(!run(a.bin,['--version'],root,e).ok)return {status:'unavailable'};
    git(['clone','--no-local','--no-hardlinks','--no-checkout','--',src,work],root,base);
    git(['checkout','--detach',head],work,base);
