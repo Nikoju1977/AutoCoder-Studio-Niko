@@ -37,3 +37,28 @@ test('model retention stays bounded and is passed to the loopback transport',asy
  const request=localTransport({model:'local',keepAliveSeconds:300,fetchImpl:async(url,o)=>{assert.equal(JSON.parse(o.body).keep_alive,300);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(artifact('plan.md','plan'))}})};}});
  assert.deepEqual(await request({role:'architect',prompt:'Plan',files}),artifact('plan.md','plan'));
 });
+
+test('design phase reaches all roles without pretending to execute tests',async()=>{
+ const seen=[];const request=async({role,prompt})=>{seen.push(role);assert.match(prompt,/PHASE CONCEPTION NON EXECUTABLE/);switch(role){
+ case 'innovator':return artifact('ideas.json',JSON.stringify({ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]}));
+ case 'architect':return artifact('plan.md','Plan');
+ case 'developer':return artifact('design-proposal.md','Planifier tests et droits avant intégration.');
+ case 'critic':return artifact('review.json',JSON.stringify({accept:true,issues:[]}));
+ default:return artifact('review.json',JSON.stringify({accept:true,note:'Vérifications à planifier'}));}};
+ const r=await runPro({prompt:'Conception véhicules',files,request,designOnly:true});
+ assert.equal(r.status,'review_required');assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.designOnly,true);assert.equal(r.testsExecuted,false);assert.equal(r.publicationAuthorized,false);
+});
+test('design phase preserves genuine veto',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async()=>artifact('review.json',JSON.stringify({accept:false,note:'Risque concret'}))});
+ assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+});
+test('design phase rejects executable or additional developer files',async()=>{
+ for(const bad of [artifact('app.js','const x=2;'),{files:[{name:'design-proposal.md',content:'Plan'},{name:'app.js',content:'const x=2;'}]}]){
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>role==='innovator'?artifact('ideas.json',JSON.stringify({ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]})):role==='architect'?artifact('plan.md','Plan'):role==='developer'?bad:artifact('review.json',JSON.stringify({accept:true,note:'OK'}))});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+ }
+});
+test('design phase is explicit in the local system prompt',async()=>{
+ const request=localTransport({model:'local',designOnly:true,fetchImpl:async(url,o)=>{const body=JSON.parse(o.body);assert.match(body.messages[0].content,/PHASE CONCEPTION NON EXECUTABLE/);return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"note":"Risk"}'}})};}});
+ assert.deepEqual(await request({role:'analyst',prompt:'Review',files}),artifact('review.json','{"accept":false,"note":"Risk"}'));
+});

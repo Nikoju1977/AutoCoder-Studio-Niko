@@ -19,11 +19,11 @@ try{
  await writeFile(output+'/license-evidence.json',JSON.stringify(licenseEvidence,null,2));
  const candidates=found.candidates.slice(0,5).map(x=>({repository:x.repository,license:x.license,score:x.score,url:x.url,evidence:licenseEvidence.find(y=>y.repository===x.repository)}));
  const brief=missionBrief(id);
- const prompt=brief.goal+' Critères: '+brief.criteria+' Phase de conception uniquement. Chaque rôle répond selon son propre format. Le développeur propose un document design-proposal.md. Les tests de la proposition, la compatibilite des licences et les droits des assets restent a verifier; consulte les preuves de fichiers de licence.';
+ const prompt=brief.goal+' Critères: '+brief.criteria+' Phase de conception uniquement. Chaque rôle répond selon son propre format. Le développeur propose un document design-proposal.md. Planifier les tests, les corrections de baseline et les preuves de licences et droits avant toute integration. Ne copier ni executer de code tiers.';
  const files=[src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
- const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300});
+ const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:true});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
- const result=await runPro({prompt,files,request,signal:AbortSignal.timeout(24*60*1000)});
+ const result=await runPro({prompt,files,request,designOnly:true,signal:AbortSignal.timeout(24*60*1000)});
  report={...report,status:result.status,result};
  if(result.status!=='review_required')process.exitCode=1;
  // Proposals remain data: never execute or publish them.
