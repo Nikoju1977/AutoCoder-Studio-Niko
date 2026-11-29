@@ -1,0 +1,23 @@
+name: Agent factory checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/agent-factory.mjs'
+      - 'tests/agent-factory.test.mjs'
+      - '.github/workflows/agent-factory-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/agent-factory.test.mjs
+      - run: npm test
