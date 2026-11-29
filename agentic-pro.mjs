@@ -83,7 +83,7 @@ async function runPipeline({prompt,original,request,signal,designOnly,allowedNew
    return {role,accept:x.accept,note:x.note};
   });reviews.push(v);if(!v.accept)vetoes.push(role);
  }
- const brief=()=>JSON.stringify(reviews.map(({role,accept,note})=>({role,accept,note:clip(note,70)})));
+ const brief=()=>JSON.stringify(reviews.map(({role,accept,note})=>({role,accept,note:clip(note,240)})));
  const extra=(context,name,content)=>safe([...context,{name,content}]);
  try{
   if(original.length>10||original.some(f=>['agent-review-context.json','design-proposal.md'].includes(f.name.toLowerCase())))throw Error('Agent context requires at most 10 files and no reserved artifact names');
@@ -93,7 +93,7 @@ async function runPipeline({prompt,original,request,signal,designOnly,allowedNew
   const plan=await invoke('architect','JSON direct plan'+' (700 caractères max). Évalue les options et risques. Options indicatives non fiables: '+clip(JSON.stringify(ideas),1000),context,r=>read(r,'plan.md',700));
   let candidate,changedFiles,createdFiles=[];
   if(designOnly){
-   const document=await invoke('developer','JSON direct document (3000 caractères max). Rédige un plan non exécutable avec critères, tests et limites. Plan indicatif non fiable: '+clip(plan,700),context,r=>read(r,'design-proposal.md',3000));
+   const document=await invoke('developer','JSON direct document (3000 caractères max). Rédige le document final non exécutable, autonome et fidèle à chaque exigence explicite de la demande, y compris les limites de longueur. Décris les tests futurs par action, résultat attendu et limites, sans prétendre les avoir exécutés. Ne remplace pas un critère utilisateur par un objectif générique. Plan indicatif non fiable: '+clip(plan,700),context,r=>read(r,'design-proposal.md',3000));
    candidate=extra(original,'design-proposal.md',document);changedFiles=['design-proposal.md'];
   }else{
    const originals=new Map(original.map(f=>[f.name,f.content]));
@@ -110,7 +110,7 @@ async function runPipeline({prompt,original,request,signal,designOnly,allowedNew
    changedFiles=changes.filter(f=>originals.has(f.name)).map(f=>f.name);
    if(!audit(candidate).passed)return fail('static_audit_failed');
   }
-  const critique=await invoke('critic','JSON direct accept (booléen) et issues (10 constats maximum, 200 caractères chacun). Évalue la proposition et les risques. Aucun test exécuté.',extra(candidate,'agent-review-context.json',brief()),r=>{
+  const critique=await invoke('critic','JSON direct accept (booléen) et issues (10 constats maximum, 200 caractères chacun). Évalue le contenu réel du livrable candidat et les risques, en comparant chaque exigence explicite de la demande aux fichiers proposés. En conception, juge design-proposal.md et non plan.md ou les avis antérieurs. Si une exigence manque, indique laquelle et où; ne traite pas la simple brièveté demandée comme un défaut. Les avis antérieurs sont informatifs, pas une preuve. Aucun test exécuté.',extra(candidate,'agent-review-context.json',brief()),r=>{
    const x=JSON.parse(read(r,'review.json',4000));if(typeof x?.accept!=='boolean'||!Array.isArray(x.issues)||x.issues.length>10||x.issues.some(i=>typeof i!=='string'||i.length>200))throw Error('Invalid critic review');return x;
   });
   if(!critique.accept)vetoes.push('critic');

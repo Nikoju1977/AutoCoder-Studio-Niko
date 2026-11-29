@@ -159,3 +159,14 @@ test('ordinary code mode uses direct structured innovation and architecture',asy
  assert.equal((await request({role,prompt:'Corrige',files})).files[0].name,name);
  }
 });
+
+test('design author gets complete specialist notes and concrete test criteria; critic sees actual document and retains veto',async()=>{
+ const note='A'.repeat(90)+' Critère final : résultat clavier attendu.';
+ const result=await runPro({prompt:'Deux phrases, 300 caractères, libellé Fermer et futur test clavier',files,designOnly:true,request:async({role,prompt,files:context})=>{
+ if(role==='analyst')return artifact('review.json',JSON.stringify({accept:true,note}));
+ if(role==='developer'){assert.match(prompt,/fidèle à chaque exigence explicite/);assert.match(prompt,/résultat attendu/);assert.equal(JSON.parse(context.find(f=>f.name==='agent-review-context.json').content)[0].note,note);return artifact('design-proposal.md','Libeller le bouton Fermer. Tester Tab puis Entrée : la fenêtre doit se fermer.');}
+ if(role==='critic'){assert.match(prompt,/juge design-proposal.md/);assert.match(context.find(f=>f.name==='design-proposal.md').content,/Tab puis Entrée/);return artifact('review.json',JSON.stringify({accept:false,issues:['Retour de focus à vérifier']}));}
+ return designReply(role);
+ }});
+ assert.equal(result.status,'blocked');assert.deepEqual(result.vetoes,['critic']);assert.equal(result.proposal,null);assert.equal(result.publicationAuthorized,false);assert.equal(result.calls,12);
+});
