@@ -62,3 +62,19 @@ test('design phase is explicit in the local system prompt',async()=>{
  const request=localTransport({model:'local',designOnly:true,fetchImpl:async(url,o)=>{const body=JSON.parse(o.body);assert.match(body.messages[0].content,/PHASE CONCEPTION NON EXECUTABLE/);return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"note":"Risk"}'}})};}});
  assert.deepEqual(await request({role:'analyst',prompt:'Review',files}),artifact('review.json','{"accept":false,"note":"Risk"}'));
 });
+
+test('direct design schemas normalize model responses for all three authoring roles',async()=>{
+ for(const [role,key,raw,name] of [
+ ['innovator','ideas',{ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]},'ideas.json'],
+ ['architect','plan',{plan:'Plan'},'plan.md'],
+ ['developer','document',{document:'Tests à prévoir'},'design-proposal.md']]){
+ const request=localTransport({model:'local',designOnly:true,fetchImpl:async(url,o)=>{const body=JSON.parse(o.body);assert.deepEqual(body.format.required,[key]);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(raw)}})};}});
+ assert.equal((await request({role,prompt:'Design',files})).files[0].name,name);
+ }
+});
+test('direct design artifact rejects malformed, empty and oversized outputs',async()=>{
+ for(const raw of [{files:[{name:'app.js',content:'x'}]},{document:''},{document:'x'.repeat(3001)}]){
+ const request=localTransport({model:'local',designOnly:true,fetchImpl:async()=>({ok:true,json:async()=>({done:true,message:{content:JSON.stringify(raw)}})})});
+ await assert.rejects(request({role:'developer',prompt:'Design',files}),/Invalid structured design artifact/);
+ }
+});

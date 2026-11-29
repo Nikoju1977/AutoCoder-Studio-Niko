@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {roles,localTransport,runPro} from '../agentic-pro.mjs';
+const request=localTransport({model:process.env.NIKO_OLLAMA_MODEL,designOnly:true,keepAliveSeconds:300,timeoutMs:120000});
+const seen=[];const responded=[];const start=performance.now();
+const result=await runPro({designOnly:true,prompt:'Rédiger un plan de conception court pour renommer un bouton fictif « OK » en « Fermer » dans une maquette locale. Aucun changement de code, réseau, dépendance, asset tiers ou publication. Décrire le contrôle clavier et lisibilité.',files:[{name:'scope.md',content:'Maquette synthétique créée pour ce test. Aucun code ni données utilisateur. Objectif: texte du bouton et critères de vérification avant toute implémentation.'}],signal:AbortSignal.timeout(22*60*1000),request:async args=>{seen.push(args.role);console.log('Agent requested:',args.role);const answer=await request(args);responded.push(args.role);console.log('Agent responded:',args.role);return answer;}});
+console.log(JSON.stringify({model:process.env.NIKO_OLLAMA_MODEL,elapsedMs:Math.round(performance.now()-start),status:result.status,reason:result.reason??null,seen,responded,reviews:result.reviews,fullTeamExecuted:responded.length===roles.length,publicationAuthorized:false}));
+assert.equal(result.status,'review_required');
+assert.deepEqual(seen,roles);assert.deepEqual(responded,roles);assert.equal(result.calls,12);
+assert.equal(result.publicationAuthorized,false);assert.equal(result.testsExecuted,false);
+assert(result.proposal.some(f=>f.name==='design-proposal.md'&&f.content.trim()));

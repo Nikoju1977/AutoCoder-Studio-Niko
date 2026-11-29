@@ -2,7 +2,7 @@ name: Code Mode Pro — Ollama local proof
 on:
   push:
     branches: ['feature/local-agentic-ollama']
-    paths: ['.github/workflows/ollama-local-proof.yml','agentic-pro.mjs','scripts/ollama-proof.mjs']
+    paths: ['.github/workflows/ollama-local-proof.yml','agentic-pro.mjs','scripts/ollama-proof.mjs','scripts/ollama-team-proof.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   inference:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 30
     env:
       OLLAMA_HOST: 127.0.0.1:11434
       OLLAMA_NO_CLOUD: '1'
@@ -47,7 +47,10 @@ jobs:
         run: ollama pull "$NIKO_OLLAMA_MODEL"
       - name: Real structured inference through Code Mode Pro
         run: node scripts/ollama-proof.mjs
+      - name: Real twelve-role design orchestration proof
+        run: node scripts/ollama-team-proof.mjs
       - name: Local agent regression tests
+        if: always()
         run: node --test tests/agentic-pro.test.mjs
       - name: Preserve server diagnostics
         if: always()
