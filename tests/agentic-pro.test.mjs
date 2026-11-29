@@ -5,7 +5,7 @@ const files=[{name:'app.js',content:'const a=1;'}];
 const artifact=(name,content)=>({files:[{name,content}]});
 test('12 distinct roles',()=>assert.equal(new Set(roles).size,12));
 test('loopback and no API key',async()=>{
- const request=localTransport({model:'local',fetchImpl:async(url,o)=>{assert.equal(url,'http://127.0.0.1:11434/api/chat');assert.equal(o.redirect,'error');assert.equal(o.headers.Authorization,undefined);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(artifact('plan.md','plan'))}})};}});
+ const request=localTransport({model:'local',fetchImpl:async(url,o)=>{assert.equal(url,'http://127.0.0.1:11434/api/chat');assert.equal(o.redirect,'error');assert.equal(o.headers.Authorization,undefined);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify({plan:'plan'})}})};}});
  assert.deepEqual(await request({role:'architect',prompt:'Plan',files}),artifact('plan.md','plan'));
 });
 test('rejects cloud model',()=>assert.throws(()=>localTransport({model:'x:cloud'})));
@@ -37,7 +37,7 @@ test('reject malformed direct review',async()=>{
 test('model retention stays bounded and is passed to the loopback transport',async()=>{
  assert.throws(()=>localTransport({model:'local',keepAliveSeconds:301}));
  assert.throws(()=>localTransport({model:'local',keepAliveSeconds:-1}));
- const request=localTransport({model:'local',keepAliveSeconds:300,fetchImpl:async(url,o)=>{assert.equal(JSON.parse(o.body).keep_alive,300);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(artifact('plan.md','plan'))}})};}});
+ const request=localTransport({model:'local',keepAliveSeconds:300,fetchImpl:async(url,o)=>{assert.equal(JSON.parse(o.body).keep_alive,300);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify({plan:'plan'})}})};}});
  assert.deepEqual(await request({role:'architect',prompt:'Plan',files}),artifact('plan.md','plan'));
 });
 
@@ -127,4 +127,35 @@ test('code mode rejects new paths, no-op edits, empty content and invalid JSON',
 test('code mode preserves late security veto and refuses publication',async()=>{
  const r=await runPro({prompt:'Corrige a',files,request:async({role})=>role==='developer'?artifact('app.js','const a=2;'):role==='security'?artifact('review.json','{"accept":false,"note":"Risk"}'):designReply(role)});
  assert.equal(r.orchestrationComplete,true);assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+});
+
+test('code mode creates explicitly scoped files and sends them to all downstream reviewers',async()=>{
+ const original=[{name:'app.js',content:'const a=1;'}];
+ const result=await runPro({prompt:'Ajoute helper',files:original,allowedNewFiles:['helper.js','helper-test.js'],request:async({role,files:context})=>{
+ if(role==='developer')return {files:[{name:'app.js',content:'const a=2;'},{name:'helper.js',content:'export const b=2;'}]};
+ if(['critic','security','quality','release'].includes(role))assert(context.some(f=>f.name==='helper.js'));
+ return designReply(role);}});
+ assert.equal(result.status,'review_required');assert.deepEqual(result.createdFiles,['helper.js']);assert.deepEqual(result.changedFiles,['app.js']);assert.deepEqual(result.completedRoles,roles);assert.equal(original.length,1);assert.equal(result.publicationAuthorized,false);
+});
+test('creation scope rejects unsafe names, case collisions, reserved files and design-only use',async()=>{
+ for(const names of [['../outside.js'],['.github/workflow.js'],['APP.js'],['helper.js','HELPER.js'],['package.json'],['review.json'],['a.js','b.js','c.js','d.js']]){
+ await assert.rejects(runPro({prompt:'Ajoute helper',files,allowedNewFiles:names,request:async({role})=>designReply(role)}));
+ }
+ await assert.rejects(runPro({prompt:'Ajoute helper',files,designOnly:true,allowedNewFiles:['helper.js'],request:async({role})=>designReply(role)}));
+});
+test('creation outside scope and invalid new JSON fail closed',async()=>{
+ for(const bad of [artifact('other.js','x'),artifact('helper.js',''),artifact('data.json','{')]){
+ const r=await runPro({prompt:'Ajoute helper',files,allowedNewFiles:['helper.js','data.json'],request:async({role})=>role==='developer'?bad:designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+ }
+});
+test('new file is withheld on late veto',async()=>{
+ const r=await runPro({prompt:'Ajoute helper',files,allowedNewFiles:['helper.js'],request:async({role})=>role==='developer'?artifact('helper.js','export const b=2;'):role==='security'?artifact('review.json','{"accept":false,"note":"Risk"}'):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.orchestrationComplete,true);assert.equal(r.proposal,null);
+});
+test('ordinary code mode uses direct structured innovation and architecture',async()=>{
+ for(const [role,raw,name] of [['innovator',{ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]},'ideas.json'],['architect',{plan:'Plan'},'plan.md']]){
+ const request=localTransport({model:'local',fetchImpl:async(url,o)=>({ok:true,json:async()=>({done:true,message:{content:JSON.stringify(raw)}})})});
+ assert.equal((await request({role,prompt:'Corrige',files})).files[0].name,name);
+ }
 });
