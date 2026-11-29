@@ -30,3 +30,10 @@ test('reject malformed direct review',async()=>{
  const request=localTransport({model:'local',fetchImpl:async()=>({ok:true,json:async()=>({done:true,message:{content:'{"accept":"yes","note":"Risk"}'}})})});
  await assert.rejects(request({role:'security',prompt:'Review',files}),/Invalid structured/);
 });
+
+test('model retention stays bounded and is passed to the loopback transport',async()=>{
+ assert.throws(()=>localTransport({model:'local',keepAliveSeconds:301}));
+ assert.throws(()=>localTransport({model:'local',keepAliveSeconds:-1}));
+ const request=localTransport({model:'local',keepAliveSeconds:300,fetchImpl:async(url,o)=>{assert.equal(JSON.parse(o.body).keep_alive,300);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(artifact('plan.md','plan'))}})};}});
+ assert.deepEqual(await request({role:'architect',prompt:'Plan',files}),artifact('plan.md','plan'));
+});
