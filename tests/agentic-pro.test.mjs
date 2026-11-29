@@ -247,3 +247,8 @@ test('persistent truncation blocks without a third inference or proposal',async(
  }});
  assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);assert.equal(r.calls,12);
  });
+
+test('review prompt distinguishes authorized changes from real security risks',async()=>{
+ const request=localTransport({model:'local',fetchImpl:async(url,o)=>{const system=JSON.parse(o.body).messages[0].content;assert.match(system,/explicitly allowed new path is not an unauthorized path/);assert.match(system,/Never approve a real security risk/);assert.match(system,/mandatory human review/);return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"note":"Concrete vulnerability"}'}})};}});
+ assert.deepEqual(await request({role:'security',prompt:'Review',files}),artifact('review.json','{"accept":false,"note":"Concrete vulnerability"}'));
+});
