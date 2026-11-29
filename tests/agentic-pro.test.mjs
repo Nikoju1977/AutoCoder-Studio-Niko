@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {roles,localTransport,runPro} from '../agentic-pro.mjs';
+const files=[{name:'app.js',content:'const a=1;'}];
+const artifact=(name,content)=>({files:[{name,content}]});
+test('12 distinct roles',()=>assert.equal(new Set(roles).size,12));
+test('loopback and no API key',async()=>{
+ const request=localTransport({model:'local',fetchImpl:async(url,o)=>{assert.equal(url,'http://127.0.0.1:11434/api/chat');assert.equal(o.redirect,'error');assert.equal(o.headers.Authorization,undefined);return {ok:true,json:async()=>({done:true,message:{content:JSON.stringify(artifact('plan.md','plan'))}})};}});
+ assert.deepEqual(await request({role:'architect',prompt:'Plan',files}),artifact('plan.md','plan'));
+});
+test('rejects cloud model',()=>assert.throws(()=>localTransport({model:'x:cloud'})));
+test('all roles sequential with fake responses, no publishing',async()=>{
+ const seen=[];const request=async({role})=>{seen.push(role);switch(role){
+ case 'innovator':return artifact('ideas.json',JSON.stringify({ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]}));
+ case 'architect':return artifact('plan.md','Plan');
+ case 'developer':return artifact('app.js','const a=2;');
+ case 'critic':return artifact('review.json',JSON.stringify({accept:true,issues:[]}));
+ default:return artifact('review.json',JSON.stringify({accept:true,note:'OK'}));}};
+ const r=await runPro({prompt:'Améliore app',files,request});
+ assert.equal(r.status,'review_required');assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.testsExecuted,false);assert.equal(r.publicationAuthorized,false);
+});
+test('specialist veto blocks proposal',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{"accept":false,"note":"Risque"}')});assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.proposal,null);});
+test('invalid output blocks',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{}')});assert.equal(r.status,'blocked');});

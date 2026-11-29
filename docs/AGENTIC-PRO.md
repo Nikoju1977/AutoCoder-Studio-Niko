@@ -1,0 +1,8 @@
+# NIKO Agentic Pro — phase locale
+12 rôles séquentiels, 12 appels maximum, arrêt au premier veto, aucune écriture du code généré ni publication. Les rôles partagent un modèle local. Les avis ne constituent pas des tests et les tests unitaires utilisent des réponses simulées.
+Installer Node.js 20+ et Ollama, désactiver le cloud Ollama (voir sa documentation), maintenir le service sur 127.0.0.1:11434 et télécharger un modèle local adapté. Exemple : ollama pull qwen2.5-coder:1.5b. La RAM disponible peut être insuffisante, notamment avec un contexte de 8192 tokens. Aucun quota cloud ni abonnement requis pour le transport local.
+Créer task.json : {"prompt":"Améliore la lisibilité","files":[{"name":"app.js","content":"const a=1;"}]}
+Linux/macOS : NIKO_OLLAMA_MODEL=qwen2.5-coder:1.5b node scripts/agentic-pro.mjs --run task.json
+PowerShell : $env:NIKO_OLLAMA_MODEL="qwen2.5-coder:1.5b"; node scripts/agentic-pro.mjs --run task.json
+Tests : node --test tests/agentic-pro.test.mjs
+Ne transmettre que des fichiers autorisés et non sensibles. Le filtre de secrets est heuristique. Examiner la proposition et exécuter les tests du dépôt avant toute PR de code généré. Aucun lien direct entre ChatGPT et le modèle local. OpenHands, OpenCode, Goose, Playwright et autres moteurs externes restent des intégrations candidates, non installées ici. Aucun changement de la production Vercel.
