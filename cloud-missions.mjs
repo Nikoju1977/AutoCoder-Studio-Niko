@@ -24,3 +24,31 @@ export function missionBrief(id){
  };
  return {goal:m.goal,criteria:criteria[id],stage:"design_review_only",constraints:"Source partielle publique; pas de modification ni execution automatique. Les licences declarees ne prouvent pas la compatibilite. Les tests proposes devront etre executes avant publication."};
 }
+
+const QA_RUNS=[46217719342,46217719354];
+export async function readMissionEvidence(id,{fetchImpl=globalThis.fetch}={}){
+ mission(id);
+ const runs=[];
+ for(const runId of QA_RUNS){
+  const root='https://api.github.com/repos/Nikoju1977/Niko-Earth-Street/actions/runs/'+runId;
+  async function read(url){const r=await fetchImpl(url,{headers:{Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('Evidence HTTP '+r.status);return r.json();}
+  const run=await read(root);
+  if(run.head_sha!==SOURCE_SHA||run.id!==runId||run.status!=='completed')throw Error('Evidence does not match pinned source');
+  const data=await read(root+'/jobs?per_page=100');
+  if(!Array.isArray(data.jobs)||!data.jobs.length||data.total_count>data.jobs.length||data.jobs.some(j=>j.head_sha!==SOURCE_SHA||j.status!=='completed'))throw Error('Incomplete or mismatched job evidence');
+  runs.push({id:runId,url:'https://github.com/Nikoju1977/Niko-Earth-Street/actions/runs/'+runId,result:run.conclusion,jobs:data.jobs.map(j=>({name:j.name,result:j.conclusion}))});
+ }
+ const existing={
+ vehicles:'Garage profile storage/normalization, eight chassis IDs, five added body envelopes; actual WebGL draws of all eight cars on 1000x720 and 390x844 Chromium/SwiftShader.',
+ characters:'Four avatar styles, animated GLB import, fallback and nonfinite motion; WebGL browser checks on 1000x720 and 390x844.',
+ audio:'Finite acoustic parameters, eight motor profiles and HTTPS URL validation; specialist media checks. No physical listening test.',
+ landscape:'Mapping regression and specialist geography/graphics checks; synthetic tree silhouettes and texture memory budget. No physical GPU benchmark.'
+ };
+ const outstanding={
+ vehicles:'For new designs: check finite geometry, wheel clearance, steering, collision envelope, all eight model choices, screenshots and triangle/draw-call budgets. Physical Android/iOS FPS and visual acceptance unverified.',
+ characters:'For new designs: animation, import, silhouette and visual review; physical mobile performance unverified.',
+ audio:'For changes: playback, volume, tyres, stream interruption and background handling; physical listening and authorized live station unverified.',
+ landscape:'For changes: geometry, visual comparison, texture memory and device performance; geographical fidelity unverified.'
+ };
+ return {sourceCommit:SOURCE_SHA,runs,existingCoverage:existing[id],outstanding:outstanding[id],limitations:'Historical baseline only. Integrated suite failed; do not claim a green release. No tests executed on a proposed change, no license compatibility certification.',publicationAuthorized:false};
+}
