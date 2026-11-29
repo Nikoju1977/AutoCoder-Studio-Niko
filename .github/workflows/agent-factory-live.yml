@@ -37,7 +37,17 @@ jobs:
             echo "Baseline unexpectedly passes"; exit 1
           fi
           echo "Baseline failure confirmed"
-          env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL=opencode/tidepool-alpha-free node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result" "Fix calc.cjs so it adds two numbers. Change only calc.cjs. Do not modify tests or any configuration." opencode
+          opencode run --help
+          chosen=""
+          for model in tidepool-alpha-free deepseek-v4.1-flash-free big-pickle; do
+            echo "Testing explicitly free model: $model"
+            if env -i PATH="$PATH" NIKO_SYNTHETIC_DIAGNOSTICS=1 NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "Fix calc.cjs so it adds two numbers. Change only calc.cjs. Do not modify tests or any configuration." opencode; then
+              chosen="$model"; break
+            fi
+          done
+          test -n "$chosen"
+          mv "$ROOT/result-$chosen" "$ROOT/result"
+          echo "Selected free model: $chosen"
           git -C "$ROOT/source" apply --check "$ROOT/result/candidate.patch"
           git -C "$ROOT/source" apply "$ROOT/result/candidate.patch"
           test "$(git -C "$ROOT/source" diff --name-only)" = calc.cjs
