@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {scout,rankRepositories} from '../opensource-scout.mjs';
+const item={full_name:'example/tool',license:{spdx_id:'MIT'},pushed_at:'2026-11-28T00:00:00Z',stargazers_count:1000};
+test('exclude unknown licenses and archived repos',()=>{assert.equal(rankRepositories([item,{...item,archived:true},{...item,license:null}]).length,1);});
+test('bounded public search, no authentication or execution',async()=>{const r=await scout('threejs car',{fetchImpl:async(url,options)=>{assert.equal(url.hostname,'api.github.com');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,undefined);return {ok:true,json:async()=>({items:[item]})};}});assert.equal(r.candidates[0].license,'MIT');assert.equal(r.installationAuthorized,false);});
+test('reject query qualifiers and failures',async()=>{await assert.rejects(scout('repo:private'));await assert.rejects(scout('threejs',{fetchImpl:async()=>({ok:false,status:403})}));});

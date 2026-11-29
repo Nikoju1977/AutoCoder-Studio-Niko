@@ -1,0 +1,2 @@
+import {scout} from '../opensource-scout.mjs';
+try{const query=process.argv.slice(2).join(' ');const report=await scout(query);console.log(JSON.stringify(report,null,2));}catch(e){console.error(String(e.message));process.exitCode=1;}
