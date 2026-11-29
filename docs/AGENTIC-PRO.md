@@ -6,3 +6,6 @@ Linux/macOS : NIKO_OLLAMA_MODEL=qwen2.5-coder:1.5b node scripts/agentic-pro.mjs 
 PowerShell : $env:NIKO_OLLAMA_MODEL="qwen2.5-coder:1.5b"; node scripts/agentic-pro.mjs --run task.json
 Tests : node --test tests/agentic-pro.test.mjs
 Ne transmettre que des fichiers autorisés et non sensibles. Le filtre de secrets est heuristique. Examiner la proposition et exécuter les tests du dépôt avant toute PR de code généré. Aucun lien direct entre ChatGPT et le modèle local. OpenHands, OpenCode, Goose, Playwright et autres moteurs externes restent des intégrations candidates, non installées ici. Aucun changement de la production Vercel.
+
+## Real local inference proof
+The branch-only CI job installs pinned Ollama v0.40.18 from its official GitHub release, verifies SHA-256, binds to loopback, disables cloud functionality, downloads Qwen2.5-Coder 1.5B and calls the existing local transport. Only a single architect role is exercised with synthetic input; the twelve-role chain is not validated by this proof. No secrets, no deployment, no always-on server. The runner is temporary; the job may consume GitHub Actions quota. On a PC with 4 GB RAM prefer qwen2.5-coder:0.5b, and close heavy applications. Model quality and usable context are limited by RAM.
