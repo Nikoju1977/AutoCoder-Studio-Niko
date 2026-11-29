@@ -213,3 +213,28 @@ test('new security veto on revised candidate remains blocking',async()=>{
  }});
  assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);assert.equal(r.revisionHistory.length,1);
 });
+
+
+test('initial specialists review feasibility of baseline and final reviewers inspect authorized candidate',async()=>{
+ const original=[{name:'app.js',content:'export const label = "OK";'}];
+ const r=await runPro({prompt:'Remplace OK par Fermer et crée helper.js',files:original,allowedNewFiles:['helper.js'],request:async({role,prompt,files:context})=>{
+  if(roles.slice(0,5).includes(role)){assert.match(prompt,/PHASE ANALYSE INITIALE/);assert.match(prompt,/baseline avant modification/);assert.match(prompt,/helper.js/);assert.equal(context.find(f=>f.name==='app.js').content,original[0].content);}
+  if(role==='developer')return {files:[{name:'app.js',content:'export const label = "Fermer";'},{name:'helper.js',content:'export const ready = true;'}]};
+  if(['security','quality','release'].includes(role)){assert.match(prompt,/PHASE REVUE DU CANDIDAT/);assert.match(prompt,/helper.js/);assert.match(context.find(f=>f.name==='app.js').content,/Fermer/);}
+  return designReply(role);
+ }});
+ assert.equal(r.status,'review_required');assert.equal(r.publicationAuthorized,false);assert.equal(r.testsExecuted,false);assert.deepEqual(r.createdFiles,['helper.js']);
+});
+test('truncated model response is never accepted and gets one larger bounded retry',async()=>{
+ let budgets=[];
+ const transport=localTransport({model:'local',designOnly:true,fetchImpl:async(url,o)=>{
+  const body=JSON.parse(o.body);budgets.push(body.options.num_predict);
+  return {ok:true,json:async()=>budgets.length===1?{done:true,done_reason:'length',message:{content:'{"accept":true'}}:{done:true,message:{content:'{"accept":false,"issues":["Risk"]}'}}};
+ }});
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async(args)=>args.role==='critic'?transport(args):designReply(args.role)});
+ assert.deepEqual(budgets,[700,1400]);assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['critic']);assert.equal(r.calls,13);assert.equal(r.proposal,null);assert(r.trace.some(x=>x.role==='critic'&&x.status==='failed'&&x.reason==='Truncated inference response'));
+});
+test('persistent truncation blocks without a third inference or proposal',async()=>{
+ let n=0;const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>{if(role==='critic'){n++;throw Object.assign(Error('Truncated inference response'),{name:'InferenceLengthError'});}return designReply(role);}});
+ assert.equal(n,2);assert.equal(r.status,'blocked');assert.equal(r.reason,'Truncated inference response');assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+});
