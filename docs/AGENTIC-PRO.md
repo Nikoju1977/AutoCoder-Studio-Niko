@@ -34,3 +34,6 @@ Run 46259106992: the analyst rejected the historical failed target baseline. The
 
 ## Design orchestration V2
 Dedicated 12-role read-only state machine. Vetoes remain sticky: independent diagnostics can proceed, but any veto withholds the proposal and fails the mission. Invalid artifacts, unsafe input, cancellation and permanent errors fail closed. One retry per role for transient timeouts or HTTP 429/5xx is traced. Context handoffs carry bounded prior reviews, plan and document as untrusted data. Normal code mode is unchanged. No actual tests of generated work or publication approval are claimed. Proofs check completedRoles and distinguish retries from validated role responses.
+
+## Modification mode V3
+Both modes now share the same 12-role state machine. Code mode generates scoped in-memory replacements of existing exact-name files only. No no-op, empty, new or case-mismatched paths. Static errors and unsafe responses block immediately; all valid reviewer vetoes remain sticky. A valid unblocked candidate is for human review, never execution or deployment. The existing CLI uses modification mode by default. An independent real code-mode proof uses a synthetic source and checks the exact change, without executing generated code. Full live mission and human approval remain separate evidence.

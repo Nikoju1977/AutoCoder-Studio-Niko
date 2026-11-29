@@ -19,7 +19,10 @@ test('all roles sequential with fake responses, no publishing',async()=>{
  const r=await runPro({prompt:'Améliore app',files,request});
  assert.equal(r.status,'review_required');assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.testsExecuted,false);assert.equal(r.publicationAuthorized,false);
 });
-test('specialist veto blocks proposal',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{"accept":false,"note":"Risque"}')});assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.proposal,null);});
+test('code mode collects all roles after a veto without exposing a blocked proposal',async()=>{
+ const r=await runPro({prompt:'Améliore app',files,request:async({role})=>role==='analyst'?artifact('review.json','{"accept":false,"note":"Risque"}'):role==='developer'?artifact('app.js','const a=2;'):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.calls,12);assert.deepEqual(r.completedRoles,roles);assert.deepEqual(r.vetoes,['analyst']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+});
 test('invalid output blocks',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{}')});assert.equal(r.status,'blocked');});
 
 test('review transport uses a direct constrained schema and preserves veto',async()=>{
@@ -103,4 +106,25 @@ test('direct design artifact rejects malformed, empty and oversized outputs',asy
  const request=localTransport({model:'local',designOnly:true,fetchImpl:async()=>({ok:true,json:async()=>({done:true,message:{content:JSON.stringify(raw)}})})});
  await assert.rejects(request({role:'developer',prompt:'Design',files}),/Invalid structured design artifact/);
  }
+});
+
+test('code mode forwards actual changed code and does not mutate input',async()=>{
+ const original=[{name:'app.js',content:'const a=1;'},{name:'other.js',content:'const b=2;'}];
+ const r=await runPro({prompt:'Corrige a',files:original,request:async({role,files:context})=>{
+ if(role==='developer')return artifact('app.js','const a=3;');
+ if(role==='critic'||role==='release')assert.equal(context.find(f=>f.name==='app.js').content,'const a=3;');
+ return designReply(role);}});
+ assert.equal(r.status,'review_required');assert.deepEqual(r.changedFiles,['app.js']);assert.deepEqual(r.completedRoles,roles);assert.equal(original[0].content,'const a=1;');assert.equal(r.proposal.find(f=>f.name==='other.js').content,'const b=2;');assert.equal(r.testsExecuted,false);assert.equal(r.publicationAuthorized,false);
+});
+test('code mode rejects new paths, no-op edits, empty content and invalid JSON',async()=>{
+ for(const bad of [artifact('new.js','const x=1;'),artifact('app.js','const a=1;'),artifact('app.js',''),artifact('APP.js','const a=2;')]){
+ const r=await runPro({prompt:'Corrige a',files,request:async({role})=>role==='developer'?bad:designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(r.orchestrationComplete,false);
+ }
+ const r=await runPro({prompt:'Corrige JSON',files:[{name:'config.json',content:'{}'}],request:async({role})=>role==='developer'?artifact('config.json','{'):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.reason,'static_audit_failed');assert.equal(r.proposal,null);
+});
+test('code mode preserves late security veto and refuses publication',async()=>{
+ const r=await runPro({prompt:'Corrige a',files,request:async({role})=>role==='developer'?artifact('app.js','const a=2;'):role==='security'?artifact('review.json','{"accept":false,"note":"Risk"}'):designReply(role)});
+ assert.equal(r.orchestrationComplete,true);assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
 });
