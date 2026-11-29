@@ -48,9 +48,35 @@ test('design phase reaches all roles without pretending to execute tests',async(
  const r=await runPro({prompt:'Conception véhicules',files,request,designOnly:true});
  assert.equal(r.status,'review_required');assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.designOnly,true);assert.equal(r.testsExecuted,false);assert.equal(r.publicationAuthorized,false);
 });
-test('design phase preserves genuine veto',async()=>{
- const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async()=>artifact('review.json',JSON.stringify({accept:false,note:'Risque concret'}))});
- assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+const designReply=role=>role==='innovator'?artifact('ideas.json',JSON.stringify({ideas:[{title:'A',benefit:'B',effort:'low',test:'C'}]})):role==='architect'?artifact('plan.md','Plan'):role==='developer'?artifact('design-proposal.md','Plan non executable'):role==='critic'?artifact('review.json',JSON.stringify({accept:true,issues:[]})):artifact('review.json',JSON.stringify({accept:true,note:'OK'}));
+test('design completes diagnostics after a veto but withholds proposal',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>role==='analyst'?artifact('review.json',JSON.stringify({accept:false,note:'Risque concret'})):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.calls,12);assert.deepEqual(r.completedRoles,roles);assert.equal(r.orchestrationComplete,true);assert.deepEqual(r.vetoes,['analyst']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);
+});
+test('critic and security vetoes remain sticky',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>role==='critic'?artifact('review.json',JSON.stringify({accept:false,issues:['Risk']})):role==='security'?artifact('review.json',JSON.stringify({accept:false,note:'Risk'})):designReply(role)});
+ assert.deepEqual(r.vetoes,['critic','security']);assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(r.orchestrationComplete,true);
+});
+test('one transient retry is recorded, not counted as another completed role',async()=>{
+ let first=true;const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role})=>{if(role==='analyst'&&first){first=false;throw Object.assign(Error('Timeout'),{name:'TimeoutError'});}return designReply(role);}});
+ assert.equal(r.status,'review_required');assert.equal(r.calls,13);assert.deepEqual(r.completedRoles,roles);assert.equal(r.trace.filter(x=>x.status==='failed').length,1);assert.equal(r.publicationAuthorized,false);
+});
+test('malformed output and permanent transport failure stop immediately',async()=>{
+ for(const bad of [()=>artifact('review.json','{}'),()=>{throw Error('Ollama HTTP 403');}]){
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async()=>bad()});
+ assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.orchestrationComplete,false);assert.equal(r.proposal,null);
+ }
+});
+test('bounded upstream reviews and document reach downstream roles',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,request:async({role,files:context})=>{
+ if(role==='innovator')assert.equal(JSON.parse(context.find(x=>x.name==='agent-review-context.json').content).length,5);
+ if(role==='release'){assert(context.some(x=>x.name==='design-proposal.md'));assert(JSON.parse(context.find(x=>x.name==='agent-review-context.json').content).some(x=>x.role==='security'));}
+ return designReply(role);}});
+ assert.deepEqual(r.completedRoles,roles);assert.equal(r.status,'review_required');
+});
+test('cancellation never produces a proposal',async()=>{
+ const c=new AbortController();const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,signal:c.signal,request:async({role})=>{c.abort();return designReply(role);}});
+ assert.equal(r.status,'blocked');assert.equal(r.reason,'cancelled');assert.equal(r.proposal,null);
 });
 test('design phase rejects executable or additional developer files',async()=>{
  for(const bad of [artifact('app.js','const x=2;'),{files:[{name:'design-proposal.md',content:'Plan'},{name:'app.js',content:'const x=2;'}]}]){
