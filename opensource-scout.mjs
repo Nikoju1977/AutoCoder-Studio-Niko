@@ -18,3 +18,34 @@ export async function scout(query,{fetchImpl=globalThis.fetch,signal}={}){
  const data=await result.json();
  return {query,source:'GitHub public repository search',incomplete:!!data.incomplete_results,candidates:rankRepositories(data.items),licenseCompatibilityVerified:false,securityVerified:false,runtimeCostVerified:false,installationAuthorized:false};
 }
+
+/** Verify the detected repository license at an immutable public commit.
+ * This is evidence of license presence, not compatibility, asset rights or security.
+ */
+export async function inspectCandidateLicense(candidate,{fetchImpl=globalThis.fetch,signal}={}){
+ const repository=candidate?.repository;
+ if(typeof repository!=='string'||! /^(?!.*\.\.)[\w.-]+\/[\w.-]+$/.test(repository)||repository.split('/').some(x=>x==='.'||x==='..')||!LICENSES.has(candidate.license))throw Error('Invalid candidate');
+ const root='https://api.github.com/repos/'+repository;
+ async function read(url){
+  const r=await fetchImpl(url,{headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error('License evidence HTTP '+r.status);
+  return r.json();
+ }
+ const meta=await read(root);
+ if(meta.private!==false||meta.archived||meta.disabled||meta.full_name?.toLowerCase()!==repository.toLowerCase()||typeof meta.default_branch!=='string'||meta.default_branch.length>200)throw Error('Repository no longer eligible');
+ const commit=await read(root+'/commits/'+encodeURIComponent(meta.default_branch));
+ if(typeof commit.sha!=='string'||! /^[a-f0-9]{40}$/.test(commit.sha))throw Error('Invalid commit evidence');
+ const license=await read(root+'/license?ref='+commit.sha);
+ const spdx=license.license?.spdx_id;
+ if(spdx!==candidate.license||!LICENSES.has(spdx)||license.type!=='file'||typeof license.sha!=='string'||! /^[a-f0-9]{40}$/.test(license.sha)||typeof license.path!=='string'||! /^[A-Za-z0-9_.-]{1,100}$/.test(license.path)||license.path==='.'||license.path==='..'||license.encoding!=='base64'||typeof license.content!=='string'||license.content.length<16||license.content.length>100000)throw Error('Missing or inconsistent license file');
+ return {repository,commit:commit.sha,license:spdx,blob:license.sha,url:'https://github.com/'+repository+'/blob/'+commit.sha+'/'+license.path,licenseFileVerified:true,licenseCompatibilityVerified:false,assetRightsVerified:false,securityVerified:false,installationAuthorized:false};
+}
+export async function inspectShortlist(candidates,options={}){
+ if(!Array.isArray(candidates))throw Error('Invalid shortlist');
+ const result=[];
+ for(const candidate of candidates.slice(0,5)){
+  if(options.signal?.aborted)throw Error('Cancelled');
+  try{result.push(await inspectCandidateLicense(candidate,options));}catch(e){result.push({repository:String(candidate?.repository??'').slice(0,100),licenseFileVerified:false,reason:String(e.message).slice(0,150),installationAuthorized:false});}
+ }
+ return result;
+}

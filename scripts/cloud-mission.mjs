@@ -1,6 +1,6 @@
 import {writeFile,mkdir} from 'node:fs/promises';
 import {mission,missionBrief,readMissionSource,readMissionEvidence,SOURCE_SHA} from '../cloud-missions.mjs';
-import {scout} from '../opensource-scout.mjs';
+import {scout,inspectShortlist} from '../opensource-scout.mjs';
 import {localTransport,runPro} from '../agentic-pro.mjs';
 const output='cloud-evidence';
 await mkdir(output,{recursive:true});
@@ -14,9 +14,12 @@ try{
  const found=await scout(m.query);
  report={...report,source:src.url,scout:found};
  await writeFile(output+'/scout.json',JSON.stringify(found,null,2));
- const candidates=found.candidates.slice(0,5).map(x=>({repository:x.repository,license:x.license,score:x.score,url:x.url}));
+ const licenseEvidence=await inspectShortlist(found.candidates);
+ report={...report,licenseEvidence};
+ await writeFile(output+'/license-evidence.json',JSON.stringify(licenseEvidence,null,2));
+ const candidates=found.candidates.slice(0,5).map(x=>({repository:x.repository,license:x.license,score:x.score,url:x.url,evidence:licenseEvidence.find(y=>y.repository===x.repository)}));
  const brief=missionBrief(id);
- const prompt=brief.goal+' Critères: '+brief.criteria+' Phase de conception uniquement. Chaque rôle répond selon son propre format. Le développeur propose un document design-proposal.md. Les tests et licences restent à vérifier.';
+ const prompt=brief.goal+' Critères: '+brief.criteria+' Phase de conception uniquement. Chaque rôle répond selon son propre format. Le développeur propose un document design-proposal.md. Les tests de la proposition, la compatibilite des licences et les droits des assets restent a verifier; consulte les preuves de fichiers de licence.';
  const files=[src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
