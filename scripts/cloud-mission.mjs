@@ -25,7 +25,7 @@ try{
  const files=[src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:true});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
- const result=await runPro({prompt,files,request,designOnly:true,signal:AbortSignal.timeout(24*60*1000)});
+ const result=await runPro({prompt,files,request,designOnly:true,reviseDesign:true,signal:AbortSignal.timeout(24*60*1000)});
  report={...report,baselineFailed,releaseEligible:false,status:result.status,result};
  if(result.status!=='review_required')process.exitCode=1;
  // Proposals remain data: never execute or publish them.

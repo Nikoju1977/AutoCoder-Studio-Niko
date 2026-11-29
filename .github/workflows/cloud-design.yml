@@ -15,7 +15,7 @@ permissions:
   contents: read
 concurrency:
   group: niko-cloud-design
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   inference:
     runs-on: ubuntu-24.04

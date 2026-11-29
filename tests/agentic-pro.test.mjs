@@ -170,3 +170,46 @@ test('design author gets complete specialist notes and concrete test criteria; c
  }});
  assert.equal(result.status,'blocked');assert.deepEqual(result.vetoes,['critic']);assert.equal(result.proposal,null);assert.equal(result.publicationAuthorized,false);assert.equal(result.calls,12);
 });
+
+
+test('bounded design revision produces a changed candidate and independent second review',async()=>{
+ let developers=0,critics=0,security=0,quality=0,release=0;
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,reviseDesign:true,request:async({role,prompt,files:context})=>{
+  if(role==='developer'){
+   developers++;
+   if(developers===2){assert.match(prompt,/Révision unique/);assert.match(prompt,/Test clavier manquant/);assert.equal(context.find(f=>f.name==='design-proposal.md').content,'Version initiale');}
+   return artifact('design-proposal.md',developers===1?'Version initiale':'Version corrigée avec test clavier');
+  }
+  if(role==='critic'){critics++;assert.equal(context.find(f=>f.name==='design-proposal.md').content,critics===1?'Version initiale':'Version corrigée avec test clavier');return artifact('review.json',JSON.stringify({accept:critics===2,issues:critics===1?['Test clavier manquant']:[]}));}
+  if(role==='security')security++;if(role==='quality')quality++;if(role==='release')release++;
+  return designReply(role);
+ }});
+ assert.equal(r.status,'review_required');assert.equal(r.calls,17);assert.deepEqual(r.completedRoles,roles);assert.deepEqual([developers,critics,security,quality,release],[2,2,2,2,2]);assert.equal(r.revisionHistory.length,1);assert.deepEqual(r.revisionHistory[0].vetoes,['critic']);assert.equal(r.revisionHistory[0].decision,'blocked');assert.deepEqual(r.vetoes,[]);assert.equal(r.proposal.find(f=>f.name==='design-proposal.md').content,'Version corrigée avec test clavier');assert.equal(r.publicationAuthorized,false);assert.equal(r.testsExecuted,false);
+});
+test('revision cannot override security veto or repeated critic veto',async()=>{
+ for(const securityVeto of [true,false]){
+  let developers=0;
+  const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,reviseDesign:true,request:async({role})=>{
+   if(role==='developer')return artifact('design-proposal.md','Version '+(++developers));
+   if(role==='critic')return artifact('review.json','{"accept":false,"issues":["Risque"]}');
+   if(role==='security'&&securityVeto)return artifact('review.json','{"accept":false,"note":"Risk"}');
+   return designReply(role);
+  }});
+  assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);assert.equal(developers,securityVeto?1:2);assert.equal(r.revisionHistory.length,securityVeto?0:1);assert(r.vetoes.includes('critic'));
+ }
+});
+test('unchanged revision is blocked and code mode cannot request design revision',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,reviseDesign:true,request:async({role})=>role==='critic'?artifact('review.json','{"accept":false,"issues":["Risque"]}'):designReply(role)});
+ assert.equal(r.reason,'unchanged_design_revision');assert.equal(r.proposal,null);assert.deepEqual(r.vetoes,['critic']);assert.equal(r.revisionHistory.length,1);
+ await assert.rejects(runPro({prompt:'Corrige code',files,request:async({role})=>designReply(role),reviseDesign:true}),/Invalid design revision mode/);
+});
+test('new security veto on revised candidate remains blocking',async()=>{
+ let n=0,security=0;
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,reviseDesign:true,request:async({role})=>{
+ if(role==='developer')return artifact('design-proposal.md','Version '+(++n));
+ if(role==='critic')return artifact('review.json',JSON.stringify({accept:n===2,issues:n===1?['Risque']:[]}));
+ if(role==='security'&&++security===2)return artifact('review.json','{"accept":false,"note":"Risk"}');
+ return designReply(role);
+ }});
+ assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.publicationAuthorized,false);assert.equal(r.revisionHistory.length,1);
+});
