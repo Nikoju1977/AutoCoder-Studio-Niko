@@ -21,3 +21,12 @@ test('all roles sequential with fake responses, no publishing',async()=>{
 });
 test('specialist veto blocks proposal',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{"accept":false,"note":"Risque"}')});assert.equal(r.status,'blocked');assert.equal(r.calls,1);assert.equal(r.proposal,null);});
 test('invalid output blocks',async()=>{const r=await runPro({prompt:'Améliore app',files,request:async()=>artifact('review.json','{}')});assert.equal(r.status,'blocked');});
+
+test('review transport uses a direct constrained schema and preserves veto',async()=>{
+ const request=localTransport({model:'local',fetchImpl:async(url,o)=>{const body=JSON.parse(o.body);assert.deepEqual(body.format.required,['accept','note']);return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"note":"Risk"}'}})};}});
+ assert.deepEqual(await request({role:'analyst',prompt:'Review',files}),artifact('review.json','{"accept":false,"note":"Risk"}'));
+});
+test('reject malformed direct review',async()=>{
+ const request=localTransport({model:'local',fetchImpl:async()=>({ok:true,json:async()=>({done:true,message:{content:'{"accept":"yes","note":"Risk"}'}})})});
+ await assert.rejects(request({role:'security',prompt:'Review',files}),/Invalid structured/);
+});

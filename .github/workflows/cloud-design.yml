@@ -56,6 +56,7 @@ jobs:
       - name: Public repository scout and twelve-role design proposal
         run: node scripts/cloud-mission.mjs
       - name: Local agent regression tests
+        if: always()
         run: node --test tests/agentic-pro.test.mjs tests/opensource-scout.test.mjs tests/cloud-missions.test.mjs
       - name: Preserve design reports
         if: always()
