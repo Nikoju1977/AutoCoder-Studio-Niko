@@ -21,13 +21,16 @@ try{
  const brief=missionBrief(id);
  const baselineFailed=evidence.runs.some(r=>r.result!=='success');
  const objective=baselineFailed?'Diagnostiquer les échecs historiques de CI et rédiger un plan de remédiation avant toute évolution. Ne pas intégrer d’asset externe, ni modifier ou exécuter de code. Les tests échoués sont le problème à résoudre, pas une preuve de conformité.':brief.goal;
- const prompt=objective+' Critères: '+brief.criteria+' Livrable non exécutable: design-proposal.md. Planifier tests et vérifications des droits avant intégration. Aucune publication.';
- const files=[src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
- const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:true});
+ const codeMode=process.env.NIKO_MISSION_MODE==='code';
+ if(codeMode&&baselineFailed)throw Error('Code mission blocked: baseline QA failed');
+ const prompt=objective+' Critères: '+brief.criteria+(codeMode?' Propose uniquement une modification du fichier source autorisé, sans exécution ni publication.':' Livrable non exécutable: design-proposal.md. Planifier tests et vérifications des droits avant intégration. Aucune publication.');
+ const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
+ const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:!codeMode});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
- const result=await runPro({prompt,files,request,designOnly:true,reviseDesign:true,signal:AbortSignal.timeout(24*60*1000)});
+ const result=await runPro({prompt,files,request,designOnly:!codeMode,reviseDesign:!codeMode,signal:AbortSignal.timeout(24*60*1000)});
  report={...report,baselineFailed,releaseEligible:false,status:result.status,result};
  if(result.status!=='review_required')process.exitCode=1;
+ if(codeMode&&(result.createdFiles?.length||result.changedFiles?.length!==1||result.changedFiles[0]!==m.path.split('/').pop())){report={...report,status:'blocked',result:null,error:'Out-of-scope proposal'};process.exitCode=1;}
  // Proposals remain data: never execute or publish them.
 }catch(e){report.error=String(e.message).slice(0,200);process.exitCode=1;}
 await writeFile(output+'/report.json',JSON.stringify(report,null,2));
