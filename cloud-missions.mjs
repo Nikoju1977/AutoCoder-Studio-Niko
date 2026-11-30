@@ -31,7 +31,7 @@ export async function readMissionEvidence(id,{fetchImpl=globalThis.fetch}={}){
  const runs=[];
  for(const runId of QA_RUNS){
   const root='https://api.github.com/repos/Nikoju1977/Niko-Earth-Street/actions/runs/'+runId;
-  async function read(url){const r=await fetchImpl(url,{headers:{Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('Evidence HTTP '+r.status);return r.json();}
+  async function read(url){const r=await fetchImpl(url,{headers:{Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(20000)});if(!r.ok){const remaining=r.headers?.get?.('x-ratelimit-remaining');const retryAfter=r.headers?.get?.('retry-after');throw Error('Evidence HTTP '+r.status+(remaining==='0'?' (GitHub rate limit exhausted)':retryAfter?' (retry-after '+retryAfter+')':' (access or upstream failure)'));}return r.json();}
   const run=await read(root);
   if(run.head_sha!==SOURCE_SHA||run.id!==runId||run.status!=='completed')throw Error('Evidence does not match pinned source');
   const data=await read(root+'/jobs?per_page=100');
