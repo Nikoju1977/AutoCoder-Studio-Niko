@@ -12,3 +12,16 @@ import {readMissionEvidence} from '../cloud-missions.mjs';
 const qaFetch=async(url)=>{const id=Number(url.match(/runs\/(\d+)/)[1]);const result=id===46390565067?'success':'failure';return {ok:true,json:async()=>url.includes('/jobs?')?{total_count:1,jobs:[{name:'QA',head_sha:SOURCE_SHA,status:'completed',conclusion:result}]}:{id,head_sha:SOURCE_SHA,status:'completed',conclusion:result}};};
 test('baseline evidence keeps failed suite visible and authorizes no release',async()=>{const r=await readMissionEvidence('vehicles',{fetchImpl:qaFetch});assert.equal(r.runs[1].result,'failure');assert.equal(r.publicationAuthorized,false);assert(r.outstanding.includes('Physical Android/iOS'));});
 test('baseline evidence rejects mismatched commit',async()=>{await assert.rejects(readMissionEvidence('vehicles',{fetchImpl:async()=>({ok:true,json:async()=>({id:46390565067,head_sha:'wrong',status:'completed'})})}),/pinned source/);});
+
+// Regression: the 12-role mission must not be aborted before its local model can finish.
+test('cloud design time budgets allow full local review without bypassing safeguards',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
+ const workflow=await readFile(new URL('../.github/workflows/cloud-design.yml',import.meta.url),'utf8');
+ const missionMinutes=Number(script.match(/AbortSignal\.timeout\((\d+)\*60\*1000\)/)?.[1]);
+ const jobMinutes=Number(workflow.match(/timeout-minutes:\s*(\d+)/)?.[1]);
+ assert(Number.isFinite(missionMinutes)&&missionMinutes>=30);
+ assert(Number.isFinite(jobMinutes)&&jobMinutes>=missionMinutes+10);
+ assert.match(script,/publicationAuthorized:false/);
+ assert.match(workflow,/contents: read/);
+});
