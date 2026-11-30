@@ -25,3 +25,14 @@ test('cloud design time budgets allow full local review without bypassing safegu
  assert.match(script,/publicationAuthorized:false/);
  assert.match(workflow,/contents: read/);
 });
+
+test('failed baseline permits only a scoped corrective proposal, never a release',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(script,/if\(codeMode&&baselineFailed\)throw/);
+ assert.match(script,/baselineFailed,releaseEligible:false/);
+ assert.match(script,/publicationAuthorized:false/);
+ assert.match(script,/result\.changedFiles\[0\]!==m\.path\.split/);
+ assert.match(script,/status:'blocked',result:null,error:'Out-of-scope proposal'/);
+ assert.match(script,/Proposals remain data: never execute or publish them/);
+});
