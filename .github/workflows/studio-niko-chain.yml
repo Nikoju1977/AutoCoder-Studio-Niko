@@ -122,11 +122,14 @@ jobs:
           set -euo pipefail
           ROOT="$RUNNER_TEMP/niko-agent"
           printf '%s\n' 'FROM node:24-bookworm-slim' 'RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/* && npm install -g @opencode/cli@2.4.2' > "$ROOT/Dockerfile"
-          docker build -t niko-agent-local -f "$ROOT/Dockerfile" "$ROOT"
-          docker run --rm --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g -e NIKO_DISPOSABLE_RUNNER=1 -e NIKO_OPENCODE_MODEL=opencode/deepseek-v4.1-flash-free -v "$ROOT/source:/source:ro" -v "$ROOT/result:/result" -v "$PWD/factory/scripts/agent-factory.mjs:/engine.mjs:ro" niko-agent-local node /engine.mjs /source /result/candidate "$TASK. Change only $SOURCE; do not modify tests." opencode
+          mkdir -p "$ROOT/image-context"
+          docker build -t niko-agent-local -f "$ROOT/Dockerfile" "$ROOT/image-context"
+          docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g -e NIKO_DISPOSABLE_RUNNER=1 -e NIKO_OPENCODE_MODEL=opencode/deepseek-v4.1-flash-free -v "$ROOT/source:/source:ro" -v "$ROOT/result:/result" -v "$PWD/factory/scripts/agent-factory.mjs:/engine.mjs:ro" niko-agent-local node /engine.mjs /source /result/candidate "$TASK. Change only $SOURCE; do not modify tests." opencode
+          test "$(git -C target apply --numstat "$ROOT/result/candidate/candidate.patch" | cut -f3)" = "$SOURCE"
           git -C target apply --check "$ROOT/result/candidate/candidate.patch"
           git -C target apply "$ROOT/result/candidate/candidate.patch"
           test "$(git -C target diff --name-only)" = "$SOURCE"
+          test -z "$(git -C target diff --summary)"
           test -z "$(git -C target ls-files --others --exclude-standard)"
       - name: Independently retest candidate without network
         shell: bash
