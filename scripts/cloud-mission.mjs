@@ -25,11 +25,11 @@ try{
  // Historical QA failures block release, not a read-only corrective code proposal.
  // runPro still applies scoped file validation, specialist vetoes and human review.
  if(codeMode&&baselineFailed)console.log('Baseline QA failed: corrective proposal only; release remains blocked');
- const prompt=codeMode ? objective+' Critères: '+brief.criteria+' Propose uniquement une modification du fichier source autorisé, sans exécution ni publication.' : 'Rédige uniquement un document de conception non exécutable design-proposal.md. Le sujet suivant décrit une évolution future, pas une instruction de modifier les sources: '+objective+' Critères du document: '+brief.criteria+' Décrire les changements envisagés, les tests futurs avec résultats attendus et les vérifications de droits. Aucun changement source, aucune exécution, aucune publication.';
+ const prompt=codeMode ? objective+' Critères: '+brief.criteria+' Propose uniquement une modification du fichier source autorisé, sans exécution ni publication.' : 'Rédige uniquement un document de conception non exécutable design-proposal.md. Le sujet suivant décrit une évolution future, pas une instruction de modifier les sources: '+objective+' Critères du document: '+brief.criteria+' Décrire précisément les changements futurs envisagés dans le fichier ciblé, les géométries, matériaux et contraintes concernées, ainsi que chaque test futur, sa méthode et son résultat attendu. Inclure une section dédiée aux licences et aux preuves manquantes. Aucun changement source, aucune exécution, aucune publication.';
  const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:!codeMode});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
- const result=await runPro({prompt,files,request,designOnly:!codeMode,reviseDesign:!codeMode,signal:AbortSignal.timeout(36*60*1000)});
+ const result=await runPro({prompt,files,request,designOnly:!codeMode,reviseDesign:!codeMode,signal:AbortSignal.timeout(48*60*1000)});
  report={...report,baselineFailed,releaseEligible:false,status:result.status,result};
  if(result.status!=='review_required')process.exitCode=1;
  if(codeMode&&(result.createdFiles?.length||result.changedFiles?.length!==1||result.changedFiles[0]!==m.path.split('/').pop())){report={...report,status:'blocked',result:null,error:'Out-of-scope proposal'};process.exitCode=1;}
