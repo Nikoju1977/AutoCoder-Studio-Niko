@@ -10,8 +10,9 @@ const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const hashText=x=>createHash('sha256').update(x).digest('hex');
 const risky=/-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-proj-|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/;
 const ext=p=>p.split('.').pop().toLowerCase();
-const providerSet=new Set(['auto','openai','agnes','mistral']);
-export function prepareDeveloper({repo,branch,commit,files,prompt,provider='auto',mode='syntax',innovation=false}={}){
+const providerSet=new Set(['auto','openai','agnes','mistral','opencode']);
+export function prepareDeveloper({repo,branch,commit,files,prompt,provider='auto',mode='syntax',innovation=false,model}={}){
+ if(provider==='opencode' ? typeof model!=='string'||!/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:/#-]{1,160}$/.test(model) : model!==undefined)throw Error('Explicit OpenCode model required');
  if(typeof innovation!=='boolean'||(innovation&&mode!=='regression'))throw Error('Invalid innovation option');
  if(!['syntax','regression'].includes(mode))throw Error('Invalid developer mode');
  repo=parseRepo(repo);
@@ -30,7 +31,7 @@ export function prepareDeveloper({repo,branch,commit,files,prompt,provider='auto
  const before=selected.map(f=>({path:f.path,sha:f.sha,syntax:inspectFile(f,{treeTruncated:true}).syntax}));
  if(mode==='regression'&&before.some(f=>f.syntax.status!=='valid'))throw Error('Regression source must parse');
  if(mode==='syntax'&&!before.some(f=>f.syntax.status==='invalid'))throw Error('No parser-confirmed syntax error in selection');
- const manifest={repo,branch,commit,...(mode==='regression'?{mode}:{}),provider,prompt:prompt.trim(),files:selected.map(({path,sha,name})=>({path,sha,name})),...(innovation?{innovation}:{}),maxProviderCalls:innovation?4:3};
+ const manifest={repo,branch,commit,...(mode==='regression'?{mode}:{}),provider,...(provider==='opencode'?{model}:{}),prompt:prompt.trim(),files:selected.map(({path,sha,name})=>({path,sha,name})),...(innovation?{innovation}:{}),maxProviderCalls:innovation?4:3};
  return {manifest,before,selected,approvalDigest:digest(manifest),testsExecuted:false};
 }
 export function compareDeveloper(plan,candidate){
