@@ -1,0 +1,142 @@
+name: Studio Niko shared agentic chain
+on:
+  workflow_call:
+    inputs:
+      source:
+        type: string
+        default: ''
+      test:
+        type: string
+        default: ''
+      task:
+        type: string
+        default: ''
+      consent:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Local source checks without executing project code
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ast,json,os,pathlib,subprocess
+          root=pathlib.Path.cwd()
+          files=subprocess.check_output(['git','ls-files','-z']).decode('utf-8','surrogateescape').split('\0')
+          count=0; failed=0; skipped=0
+          for name in filter(None,files):
+              p=root/name
+              if p.is_symlink() or not p.is_file() or p.stat().st_size>1000000 or any(x in name.split('/') for x in ('node_modules','vendor','dist','build','.venv')): skipped+=1; continue
+              if p.suffix not in ('.json','.py','.mjs','.cjs'): skipped+=1; continue
+              count+=1
+              try:
+                  if p.suffix=='.json': json.loads(p.read_text(encoding='utf-8-sig'))
+                  elif p.suffix=='.py': ast.parse(p.read_text(encoding='utf-8-sig'))
+                  else:
+                      result=subprocess.run(['node','--check',str(p)],capture_output=True,timeout=10)
+                      if result.returncode: raise ValueError('syntax')
+              except Exception:
+                  failed+=1
+                  print('Syntax check failed for tracked file index',count)
+          print(json.dumps({'checked':count,'failed':failed,'skipped':skipped,'coverage':'syntax only; not application tests'}))
+          if failed: raise SystemExit(1)
+          PY
+  candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.consent && inputs.source != '' && inputs.test != '' && inputs.task != ''
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SOURCE: ${{ inputs.source }}
+      TEST: ${{ inputs.test }}
+      TASK: ${{ inputs.task }}
+      REPOSITORY: ${{ github.repository }}
+      VISIBILITY: ${{ github.event.repository.visibility }}
+    steps:
+      - name: Check repository and mission scope
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,re
+          allowed=set(["nikoju1977/aegis-earth-mobile","nikoju1977/applewatchcadrans","nikoju1977/autocoder-studio-niko","nikoju1977/autoentrepreneur-1m","nikoju1977/bouh-delivery","nikoju1977/cockpit-mecaria","nikoju1977/cosmo-citrouille","nikoju1977/dbmetre-pro","nikoju1977/ebm-bretonne.","nikoju1977/galerie-studio-niko","nikoju1977/ia-studio-cine","nikoju1977/l-ultime-confrontation","nikoju1977/le-jardin-de-niko","nikoju1977/les-annales-akashiques","nikoju1977/metrology-os","nikoju1977/miaotris","nikoju1977/n8v","nikoju1977/neural-art-mars-2026","nikoju1977/niko-3d-vibes","nikoju1977/niko-commande-live-tik-tok","nikoju1977/niko-earth-street","nikoju1977/niko-music-lab","nikoju1977/niko-ultravision","nikoju1977/nikoassist","nikoju1977/nikogroove","nikoju1977/nikoju1977","nikoju1977/oeil-hermes","nikoju1977/oracle-du-jardinier","nikoju1977/radar-de-niko","nikoju1977/rave-generator-2","nikoju1977/rf-metrology-pro","nikoju1977/ron-","nikoju1977/tarot-de-niko","nikoju1977/the-lovestronautes-machine","nikoju1977/vision-ia","nikoju1977/wan2gp"])
+          assert os.environ['VISIBILITY']=='public' and os.environ['REPOSITORY'].lower() in allowed, 'Remote AI not authorized for this repository'
+          for key in ('SOURCE','TEST'):
+              p=os.environ[key]
+              assert re.fullmatch(r'[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*',p) and all(x not in ('.','..') and not x.startswith('.') for x in p.split('/'))
+              assert not re.search(r'(secret|token|password|credential|patient|medical|auth|config|\.env)',p,re.I)
+          assert os.environ['SOURCE']!=os.environ['TEST']
+          assert os.environ['SOURCE'].endswith(('.js','.mjs','.cjs','.ts'))
+          assert os.environ['TEST'].endswith(('.mjs','.cjs','.mts'))
+          assert 3<=len(os.environ['TASK'])<=3000
+          PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: target
+      - uses: actions/checkout@v4
+        with:
+          repository: Nikoju1977/AutoCoder-Studio-Niko
+          ref: e07e041048aef5d7b0d73b057e6d5e3083e602a9
+          persist-credentials: false
+          path: factory
+      - name: Prepare exact source and independently verify baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-agent/source" "$RUNNER_TEMP/niko-agent/result"
+          python3 - <<'PY'
+          import os,pathlib,shutil,subprocess,re
+          root=pathlib.Path('target').resolve()
+          for key in ('SOURCE','TEST'):
+              p=root/os.environ[key]
+              assert p.resolve().is_relative_to(root) and p.is_file() and not p.is_symlink()
+              assert p.stat().st_size<=100000
+              subprocess.run(['git','-C',str(root),'ls-files','--error-unmatch',os.environ[key]],check=True,stdout=subprocess.DEVNULL)
+          p=root/os.environ['SOURCE']
+          assert not re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["\x27][^"\x27]{12,}',p.read_text(),re.I), 'Potential secret'
+          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'niko-agent/source'/os.environ['SOURCE']
+          dest.parent.mkdir(parents=True,exist_ok=True)
+          shutil.copyfile(p,dest)
+          PY
+          docker pull node:24-bookworm-slim
+          if docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$PWD/target:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types --test --test-reporter=tap "$TEST" > "$RUNNER_TEMP/niko-agent/result/before.log" 2>&1; then
+            echo "Baseline passes; no regression to repair"; exit 1
+          fi
+          grep -Eq '^not ok [0-9]+ ' "$RUNNER_TEMP/niko-agent/result/before.log"
+          grep -q '^# fail 1$' "$RUNNER_TEMP/niko-agent/result/before.log"
+          git -C "$RUNNER_TEMP/niko-agent/source" init -q
+          git -C "$RUNNER_TEMP/niko-agent/source" add .
+          git -C "$RUNNER_TEMP/niko-agent/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+          git -C target rev-parse HEAD > "$RUNNER_TEMP/niko-agent/result/source-commit.txt"
+      - name: Execute isolated free-model agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/niko-agent"
+          printf '%s\n' 'FROM node:24-bookworm-slim' 'RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/* && npm install -g @opencode/cli@2.4.2' > "$ROOT/Dockerfile"
+          docker build -t niko-agent-local -f "$ROOT/Dockerfile" "$ROOT"
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g -e NIKO_DISPOSABLE_RUNNER=1 -e NIKO_OPENCODE_MODEL=opencode/deepseek-v4.1-flash-free -v "$ROOT/source:/source:ro" -v "$ROOT/result:/result" -v "$PWD/factory/scripts/agent-factory.mjs:/engine.mjs:ro" niko-agent-local node /engine.mjs /source /result/candidate "$TASK. Change only $SOURCE; do not modify tests." opencode
+          git -C target apply --check "$ROOT/result/candidate/candidate.patch"
+          git -C target apply "$ROOT/result/candidate/candidate.patch"
+          test "$(git -C target diff --name-only)" = "$SOURCE"
+          test -z "$(git -C target ls-files --others --exclude-standard)"
+      - name: Independently retest candidate without network
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$PWD/target:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types --test --test-reporter=tap "$TEST" | tee "$RUNNER_TEMP/niko-agent/result/after.log"
+          echo "Candidate passed scoped test; human review required; no push or deploy"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: niko-agent-candidate
+          path: ${{ runner.temp }}/niko-agent/result
+          retention-days: 7
