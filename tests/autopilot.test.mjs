@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {issue,verified,setCookie,sameOrigin,LIFETIME,NAME} from '../server-session.mjs';
-import {selectPaths,nextBatch,approvedExport,runBatch} from '../autopilot.mjs';
+import {selectPaths,nextBatch,approvedExport,runBatch,targetRow,coverageOf} from '../autopilot.mjs';
 const secret='x'.repeat(40);
 test('signed session expires, rotation revokes, no raw token',()=>{
  const s=issue(secret,1000),req={headers:{cookie:NAME+'='+s}};
@@ -44,4 +44,18 @@ test('quota failure stops without advancing cursor',async()=>{
 test('sensitive repositories never transmitted',async()=>{
  const r=await runBatch({rows:[{repo:'Nikoju1977/MedVision'}],loadRepo:async()=>assert.fail('read prohibited'),request:async()=>assert.fail('transmission prohibited')});
  assert.equal(r.calls,0);assert.equal(r.results[0].status,'manual_review');
+});
+
+test('targeted branch and offsets; oversized source is reported without sending it',async()=>{
+ const row=targetRow('Nikoju1977/aylina-is-cooking','fix/agentic-modular-source',3);
+ assert.throws(()=>targetRow('other/repo'));
+ assert.throws(()=>targetRow('Nikoju1977/test','../main'));
+ const snap={commit:'a'.repeat(40),branch:row.branch,files:[{path:'index.html',size:31306},...['a','b','c','d'].map(x=>({path:x+'.js',size:100}))],oversized:1};
+ assert.deepEqual(selectPaths(snap,row.offset),['d.js']);
+ assert.equal(coverageOf(snap).nextOffset,3);
+ assert.equal(coverageOf(snap).oversized[0].size,31306);
+ const r=await runBatch({rows:[row],loadRepo:async(repo,opts)=>{assert.equal(opts.branch,row.branch);assert.equal(opts.maxFileBytes,1048576);return {...snap,files:[snap.files[0]]};},loadFiles:async()=>assert.fail('no files'),request:async()=>assert.fail('no provider')});
+ assert.equal(r.results[0].status,'manual_review');
+ assert.equal(r.results[0].coverage.oversized[0].path,'index.html');
+ assert.equal(r.calls,0);
 });
