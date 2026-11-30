@@ -27,7 +27,7 @@ try{
  const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:!codeMode});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
- const result=await runPro({prompt,files,request,designOnly:!codeMode,reviseDesign:!codeMode,signal:AbortSignal.timeout(24*60*1000)});
+ const result=await runPro({prompt,files,request,designOnly:!codeMode,reviseDesign:!codeMode,signal:AbortSignal.timeout(36*60*1000)});
  report={...report,baselineFailed,releaseEligible:false,status:result.status,result};
  if(result.status!=='review_required')process.exitCode=1;
  if(codeMode&&(result.createdFiles?.length||result.changedFiles?.length!==1||result.changedFiles[0]!==m.path.split('/').pop())){report={...report,status:'blocked',result:null,error:'Out-of-scope proposal'};process.exitCode=1;}
