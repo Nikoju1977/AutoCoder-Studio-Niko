@@ -9,6 +9,6 @@ test('every mission has scoped acceptance criteria and explicit human review',()
 });
 
 import {readMissionEvidence} from '../cloud-missions.mjs';
-const qaFetch=async(url)=>{const id=Number(url.match(/runs\/(\d+)/)[1]);const result=id===46217719342?'success':'failure';return {ok:true,json:async()=>url.includes('/jobs?')?{total_count:1,jobs:[{name:'QA',head_sha:SOURCE_SHA,status:'completed',conclusion:result}]}:{id,head_sha:SOURCE_SHA,status:'completed',conclusion:result}};};
+const qaFetch=async(url)=>{const id=Number(url.match(/runs\/(\d+)/)[1]);const result=id===46390565067?'success':'failure';return {ok:true,json:async()=>url.includes('/jobs?')?{total_count:1,jobs:[{name:'QA',head_sha:SOURCE_SHA,status:'completed',conclusion:result}]}:{id,head_sha:SOURCE_SHA,status:'completed',conclusion:result}};};
 test('baseline evidence keeps failed suite visible and authorizes no release',async()=>{const r=await readMissionEvidence('vehicles',{fetchImpl:qaFetch});assert.equal(r.runs[1].result,'failure');assert.equal(r.publicationAuthorized,false);assert(r.outstanding.includes('Physical Android/iOS'));});
-test('baseline evidence rejects mismatched commit',async()=>{await assert.rejects(readMissionEvidence('vehicles',{fetchImpl:async()=>({ok:true,json:async()=>({id:46217719342,head_sha:'wrong',status:'completed'})})}),/pinned source/);});
+test('baseline evidence rejects mismatched commit',async()=>{await assert.rejects(readMissionEvidence('vehicles',{fetchImpl:async()=>({ok:true,json:async()=>({id:46390565067,head_sha:'wrong',status:'completed'})})}),/pinned source/);});

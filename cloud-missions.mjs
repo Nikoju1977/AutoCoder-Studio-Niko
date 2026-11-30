@@ -1,5 +1,5 @@
 // Explicit public source allowlist. No arbitrary URL, file path, shell or private repository.
-export const SOURCE_SHA='6886afabf47c4fe09a7b1707462251838683891d';
+export const SOURCE_SHA='85c8bf364e0fa3e38f765a1fb23e0d24d55c1e89';
 export const MISSIONS=Object.freeze({
  vehicles:{query:'threejs car 3d',path:'frontend/src/viewer/garageBodies.ts',goal:'Ameliorer les huit voitures 3D de NIKO Earth Street: silhouette, materiaux, jantes, budget mobile. Propose des changements concrets et les tests necessaires.'},
  characters:{query:'threejs humanoid animation',path:'frontend/src/viewer/characterDetail.ts',goal:'Ameliorer les personnages et animations 3D, avec budget mobile et licences compatibles.'},
@@ -25,7 +25,7 @@ export function missionBrief(id){
  return {goal:m.goal,criteria:criteria[id],stage:"design_review_only",constraints:"Source partielle publique; pas de modification ni execution automatique. Les licences declarees ne prouvent pas la compatibilite. Les tests proposes devront etre executes avant publication."};
 }
 
-const QA_RUNS=[46217719342,46217719354];
+const QA_RUNS=[46390565067,46390565073];
 export async function readMissionEvidence(id,{fetchImpl=globalThis.fetch}={}){
  mission(id);
  const runs=[];
@@ -50,5 +50,5 @@ export async function readMissionEvidence(id,{fetchImpl=globalThis.fetch}={}){
  audio:'For changes: playback, volume, tyres, stream interruption and background handling; physical listening and authorized live station unverified.',
  landscape:'For changes: geometry, visual comparison, texture memory and device performance; geographical fidelity unverified.'
  };
- return {sourceCommit:SOURCE_SHA,runs,existingCoverage:existing[id],outstanding:outstanding[id],limitations:'Historical baseline only. Integrated suite failed; do not claim a green release. No tests executed on a proposed change, no license compatibility certification.',publicationAuthorized:false};
+ return {sourceCommit:SOURCE_SHA,runs,existingCoverage:existing[id],outstanding:outstanding[id],limitations:'Pinned baseline only. Inspect actual job conclusions; do not claim a green release. No tests executed on a proposed change, no license compatibility certification.',publicationAuthorized:false};
 }
