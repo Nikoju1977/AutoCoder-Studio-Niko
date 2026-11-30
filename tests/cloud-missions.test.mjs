@@ -36,3 +36,13 @@ test('failed baseline permits only a scoped corrective proposal, never a release
  assert.match(script,/status:'blocked',result:null,error:'Out-of-scope proposal'/);
  assert.match(script,/Proposals remain data: never execute or publish them/);
 });
+
+test('design-only mission distinguishes future remediation from immediate source changes',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
+ assert.match(script,/Aucun changement de source pendant cette mission de conception/);
+ assert.match(script,/Les tests échoués restent visibles et bloquent la publication/);
+ assert.match(script,/designOnly:!codeMode/);
+ assert.match(script,/reviseDesign:!codeMode/);
+ assert.match(script,/publicationAuthorized:false/);
+});
