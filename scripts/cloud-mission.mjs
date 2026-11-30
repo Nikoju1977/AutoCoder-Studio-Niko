@@ -20,7 +20,7 @@ try{
  const candidates=found.candidates.slice(0,5).map(x=>({repository:x.repository,license:x.license,score:x.score,url:x.url,evidence:licenseEvidence.find(y=>y.repository===x.repository)}));
  const brief=missionBrief(id);
  const baselineFailed=evidence.runs.some(r=>r.result!=='success');
- const objective=baselineFailed?'Diagnostiquer les échecs historiques de CI et rédiger un plan de remédiation avant toute évolution. Ne pas intégrer d’asset externe, ni modifier ou exécuter de code. Les tests échoués sont le problème à résoudre, pas une preuve de conformité.':brief.goal;
+ const objective=baselineFailed?'Étudier les échecs historiques de CI et proposer leur remédiation future. Aucun changement de source pendant cette mission de conception. Les tests échoués restent visibles et bloquent la publication.':brief.goal;
  const codeMode=process.env.NIKO_MISSION_MODE==='code';
  // Historical QA failures block release, not a read-only corrective code proposal.
  // runPro still applies scoped file validation, specialist vetoes and human review.
