@@ -59,3 +59,15 @@ test('targeted branch and offsets; oversized source is reported without sending 
  assert.equal(r.results[0].coverage.oversized[0].path,'index.html');
  assert.equal(r.calls,0);
 });
+
+test('targeted functional improvement carries goal through four roles and exact files',async()=>{
+ const goal='Ajouter une liste de courses culinaire',row=targetRow('Nikoju1977/aylina-is-cooking','main',0,goal,['js/chef-ui.js']);
+ assert.throws(()=>targetRow(row.repo,'main',3,goal,['js/chef-ui.js']));
+ assert.throws(()=>targetRow(row.repo,'main',0,'x'.repeat(501)));
+ assert.throws(()=>targetRow(row.repo,'main',0,goal,['../x.js']));
+ const roles=[],snap={branch:'main',commit:'a'.repeat(40),files:[{path:'index.html',size:10},{path:'js/chef-ui.js',size:20},{path:'api/generate.mjs',size:10}]};
+ const r=await runBatch({rows:[row],loadRepo:async()=>snap,loadFiles:async(s,paths)=>{assert.deepEqual(paths,['js/chef-ui.js']);return {files:[{name:'file-01.js',content:'const a=1;'}],github:{repo:row.repo,branch:'main',commit:snap.commit,mapping:[{name:'file-01.js',path:paths[0],sha:'b'.repeat(40)}]}}},request:async({role,prompt})=>{assert.ok(prompt.includes(goal));roles.push(role);return {files:[role==='innovator'?{name:'ideas.json',content:JSON.stringify({ideas:[{title:'Courses',benefit:'Liste',effort:'low',test:'Liste sans doublons'}]})}:role==='architect'?{name:'plan.md',content:'Ajouter la liste'}:role==='developer'?{name:'file-01.js',content:'const a=2;'}:{name:'review.json',content:'{"accept":true,"issues":[]}'}]};}});
+ assert.deepEqual(roles,['innovator','architect','developer','critic']);assert.equal(r.results[0].goal,goal);assert.equal(r.results[0].coverage.explicit,true);assert.equal(r.results[0].proposal.testsExecuted,false);assert.equal(r.results[0].status,'review_required');
+ const blocked=await runBatch({rows:[targetRow(row.repo,'main',0,goal,['api/generate.mjs'])],loadRepo:async()=>snap,loadFiles:async()=>assert.fail('read prohibited'),request:async()=>assert.fail('send prohibited')});
+ assert.equal(blocked.results[0].status,'blocked');assert.equal(blocked.calls,0);
+});
