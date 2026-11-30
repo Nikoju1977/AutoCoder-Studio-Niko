@@ -1,0 +1,28 @@
+name: Code Mode Pro Aylina real regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/aylina-real-regression.mjs'
+      - '.github/workflows/aylina-real-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run real source through Code Mode Pro and compare fixture
+        run: node scripts/aylina-real-regression.mjs
+      - name: Preserve evidence and candidate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aylina-regression-evidence
+          path: |
+            aylina-regression-report.json
+            aylina-candidate.js
