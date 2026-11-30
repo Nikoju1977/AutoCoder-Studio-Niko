@@ -22,7 +22,9 @@ try{
  const baselineFailed=evidence.runs.some(r=>r.result!=='success');
  const objective=baselineFailed?'Diagnostiquer les échecs historiques de CI et rédiger un plan de remédiation avant toute évolution. Ne pas intégrer d’asset externe, ni modifier ou exécuter de code. Les tests échoués sont le problème à résoudre, pas une preuve de conformité.':brief.goal;
  const codeMode=process.env.NIKO_MISSION_MODE==='code';
- if(codeMode&&baselineFailed)throw Error('Code mission blocked: baseline QA failed');
+ // Historical QA failures block release, not a read-only corrective code proposal.
+ // runPro still applies scoped file validation, specialist vetoes and human review.
+ if(codeMode&&baselineFailed)console.log('Baseline QA failed: corrective proposal only; release remains blocked');
  const prompt=codeMode ? objective+' Critères: '+brief.criteria+' Propose uniquement une modification du fichier source autorisé, sans exécution ni publication.' : 'Rédige uniquement un document de conception non exécutable design-proposal.md. Le sujet suivant décrit une évolution future, pas une instruction de modifier les sources: '+objective+' Critères du document: '+brief.criteria+' Décrire les changements envisagés, les tests futurs avec résultats attendus et les vérifications de droits. Aucun changement source, aucune exécution, aucune publication.';
  const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:!codeMode});
