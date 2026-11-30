@@ -11,6 +11,12 @@ on:
         options: [vehicles, characters, audio, landscape]
         default: vehicles
         required: true
+      mode:
+        description: Candidate-only mission mode (no source writes or publication)
+        type: choice
+        options: [design, code]
+        default: design
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -27,6 +33,7 @@ jobs:
       OLLAMA_MAX_LOADED_MODELS: '1'
       NIKO_OLLAMA_MODEL: qwen2.5-coder:7b
       NIKO_MISSION: ${{ inputs.mission || 'vehicles' }}
+      NIKO_MISSION_MODE: ${{ inputs.mode || 'design' }}
     steps:
       - uses: actions/checkout@v4
         with:
