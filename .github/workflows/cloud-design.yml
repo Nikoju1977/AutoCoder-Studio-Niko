@@ -2,7 +2,7 @@ name: Code Mode Pro Cloud — design missions
 on:
   push:
     branches: ['feature/local-agentic-ollama']
-    paths: ['.github/workflows/cloud-design.yml','cloud-missions.mjs','scripts/cloud-mission.mjs']
+    paths: ['.github/workflows/cloud-design.yml','cloud-missions.mjs','scripts/cloud-mission.mjs','agentic-pro.mjs','tests/agentic-pro.test.mjs','tests/cloud-missions.test.mjs','opensource-scout.mjs','tests/opensource-scout.test.mjs']
   workflow_dispatch:
     inputs:
       mission:
