@@ -220,3 +220,26 @@ $('hybrid-handoff').addEventListener('click',()=>{
  }
  invalidateHybrid();
 });
+
+/* RON handoff: only prefill an explicit public mission, never run it. */
+function importRonMission(){
+ const hash=location.hash;
+ if(!hash.startsWith('#ron-mission='))return;
+ try{
+  history.replaceState(null,'',location.pathname+location.search);
+  if(hash.length>15000)throw Error('Mission trop volumineuse.');
+  const raw=JSON.parse(decodeURIComponent(hash.slice(13)));
+  if(raw?.version!==1||typeof raw.repo!=='string'||!/^Nikoju1977\/[A-Za-z0-9_.-]{1,100}$/i.test(raw.repo)||typeof raw.prompt!=='string'||raw.prompt.trim().length<3||raw.prompt.length>1200)throw Error('Mission RON invalide.');
+  $('gh-repo').value=raw.repo;
+  $('gh-branch').value='';
+  $('gh-repo').closest('details').open=true;
+  $('prompt').value=raw.prompt.trim();
+  $('consent').checked=false;
+  $('memory-use').checked=false;
+  $('native-auto').checked=false;
+  $('attempt-budget').value='1';
+  $('gh-status').textContent='Mission RON reçue. Liste et sélectionne les fichiers publics, relis la mission, puis autorise le lancement.';
+  $('run-status').textContent='Mission préparée uniquement. Aucun appel IA ni modification GitHub.';
+ }catch(error){$('run-status').textContent='Import RON refusé : '+error.message;}
+}
+importRonMission();
