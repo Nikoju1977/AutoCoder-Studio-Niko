@@ -252,3 +252,13 @@ test('review prompt distinguishes authorized changes from real security risks',a
  const request=localTransport({model:'local',fetchImpl:async(url,o)=>{const system=JSON.parse(o.body).messages[0].content;assert.match(system,/explicitly allowed new path is not an unauthorized path/);assert.match(system,/Never approve a real security risk/);assert.match(system,/mandatory human review/);return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"note":"Concrete vulnerability"}'}})};}});
  assert.deepEqual(await request({role:'security',prompt:'Review',files}),artifact('review.json','{"accept":false,"note":"Concrete vulnerability"}'));
 });
+
+test('design transport puts the complete candidate before baseline files without dropping evidence',async()=>{
+ const context=[{name:'source.md',content:'Baseline source'},{name:'baseline-evidence.json',content:'{"result":"failure"}'},{name:'design-proposal.md',content:'Proposition concrète et tests futurs'}];
+ const request=localTransport({model:'local',designOnly:true,fetchImpl:async(url,o)=>{
+  const data=JSON.parse(JSON.parse(o.body).messages[1].content);
+  assert.deepEqual(data.files,[context[2],context[0],context[1]]);
+  return {ok:true,json:async()=>({done:true,message:{content:'{"accept":false,"issues":["Missing test"]}'}})};
+ }});
+ assert.deepEqual(await request({role:'critic',prompt:'Review candidate',files:context}),artifact('review.json','{"accept":false,"issues":["Missing test"]}'));
+});
