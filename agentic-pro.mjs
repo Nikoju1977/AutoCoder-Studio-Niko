@@ -43,7 +43,10 @@ export function localTransport({model,timeoutMs=180000,keepAliveSeconds=0,design
   if(attempt!==1&&attempt!==2)throw Error('Invalid inference attempt');
   if(!roles.includes(role)||typeof prompt!=='string'||prompt.length>4000)throw Error('Invalid request');
   safe([{name:'prompt.md',content:prompt}]);
-  const data=JSON.stringify({role,prompt,files:safe(files)});
+  const checked=safe(files);
+  // Put the actual design artifact before baseline data so reviewers see it first.
+  const ordered=designOnly?[...checked.filter(f=>f.name==='design-proposal.md'),...checked.filter(f=>f.name!=='design-proposal.md')]:checked;
+  const data=JSON.stringify({role,prompt,files:ordered});
   if(new TextEncoder().encode(data).length>24000)throw Error('Context budget exceeded');
   const c=new AbortController(),cancel=()=>c.abort();if(signal?.aborted)cancel();
   signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,timeoutMs);
