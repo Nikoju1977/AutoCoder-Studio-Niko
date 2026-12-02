@@ -91,3 +91,19 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 }
 @media(max-width:380px){.topbar-actions .icon-btn{font-size:11px}.command-row .main-action{font-size:11px}.command-row .main-action span{font-size:14px}.editor-toolbar-actions .btn{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Studio Niko Cinematic System v2 — native CSS, no added dependency. */
+:root{--sn-bg:#07131c;--sn-panel:#10232e;--sn-line:#345261;--sn-text:#f2f7f7;--sn-muted:#adbec7;--sn-accent:#80e4d9;--sn-focus:#e9bf7b;--sn-gold:#e9bf7b;--sn-radius:16px;--sn-space:8px;--sn-control:44px}
+#app{background:var(--sn-bg)}
+.topbar{background:var(--sn-bg)}
+.mark{background:linear-gradient(145deg,#24484f,#10232e);border-color:var(--sn-line);color:var(--sn-text)}
+.brand>span{color:var(--sn-gold)}
+.command-panel{background:linear-gradient(110deg,#173543,var(--sn-panel) 75%)}
+.btn.main-action{background:var(--sn-gold);border-color:var(--sn-gold);color:var(--sn-bg)}
+.btn.main-action:hover{background:#f3d9ae;color:var(--sn-bg)}
+.agent{background:var(--sn-panel);border-color:var(--sn-line)}
+.agent.running{border-color:var(--sn-accent)}
+.agent.done{border-color:#286c5f}.agent.error{border-color:#b15c70}
+.editor-area,.tab-btn.active{background:#091820}
+.topbar-actions .icon-btn{border-color:var(--sn-line);background:var(--sn-panel);color:var(--sn-text)}
+@media (max-width:620px){.topbar-actions{justify-content:flex-start}.command-top,.command-bottom{flex-wrap:wrap}.command-row{gap:8px}.brand{font-size:clamp(17px,5vw,22px)}}

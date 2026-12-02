@@ -23,3 +23,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 summary{cursor:pointer;min-height:var(--sn-control);display:list-item;padding-block:10px}
 @media(max-width:620px){main{padding:12px}.hero{padding:16px}.panel{padding:14px}input,select,textarea{font-size:16px}.actions{gap:4px}.top{padding:12px;gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Studio Niko Cinematic System v2 — native CSS, no added dependency. */
+:root{--sn-bg:#07131c;--sn-panel:#10232e;--sn-line:#345261;--sn-text:#f2f7f7;--sn-muted:#adbec7;--sn-accent:#80e4d9;--sn-focus:#e9bf7b;--sn-gold:#e9bf7b;--sn-radius:16px;--sn-space:8px;--sn-control:44px}
+body{background:linear-gradient(160deg,#15333f,var(--sn-bg) 420px)}
+.hero{background:linear-gradient(120deg,#193c48,var(--sn-panel));border-radius:24px}
+.hero h1 span{color:var(--sn-gold)}
+.primary{background:var(--sn-gold);color:var(--sn-bg);border-color:var(--sn-gold)}
+.primary:not(:disabled):hover{background:#f3d9ae;border-color:#f3d9ae}
+.panel{box-shadow:0 12px 32px #0002}
