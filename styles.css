@@ -99,8 +99,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 .mark{background:linear-gradient(145deg,#24484f,#10232e);border-color:var(--sn-line);color:var(--sn-text)}
 .brand>span{color:var(--sn-gold)}
 .command-panel{background:linear-gradient(110deg,#173543,var(--sn-panel) 75%)}
-.btn.main-action{background:var(--sn-gold);border-color:var(--sn-gold);color:var(--sn-bg)}
-.btn.main-action:hover{background:#f3d9ae;color:var(--sn-bg)}
+.btn.main-action{background:var(--sn-accent);border-color:var(--sn-accent);color:var(--sn-bg)}
+.btn.main-action:hover{background:#b3f3eb;color:var(--sn-bg)}
 .agent{background:var(--sn-panel);border-color:var(--sn-line)}
 .agent.running{border-color:var(--sn-accent)}
 .agent.done{border-color:#286c5f}.agent.error{border-color:#b15c70}
