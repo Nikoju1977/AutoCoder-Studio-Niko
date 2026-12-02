@@ -285,3 +285,30 @@ test('invalid acceptance checker result fails closed',async()=>{
  const r=await runPro({prompt:'Conception',files,designOnly:true,reviseDesign:true,validateDesign:()=>true,request:async({role})=>designReply(role)});
  assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.match(r.reason,/Invalid deterministic acceptance result/);
 });
+
+test('bounded independent reviews overlap while preserving dependencies and report ordering',async()=>{
+ const started=[],ended=[];let active=0,peak=0;
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,parallelism:2,request:async({role,files:context})=>{
+  started.push(role);active++;peak=Math.max(peak,active);
+  if(role==='innovator'){assert(roles.slice(0,5).every(x=>ended.includes(x)));assert.deepEqual(JSON.parse(context.find(f=>f.name==='agent-review-context.json').content).map(x=>x.role),roles.slice(0,5));}
+  if(role==='architect')assert(ended.includes('innovator'));
+  if(role==='developer')assert(ended.includes('architect'));
+  if(['critic','security','quality','release'].includes(role))assert(ended.includes('developer'));
+  await new Promise(resolve=>setTimeout(resolve,role==='analyst'?12:1));
+  active--;ended.push(role);return designReply(role);
+ }});
+ assert.equal(r.status,'review_required');assert.equal(r.calls,12);assert.equal(peak,2);assert.equal(r.metrics.peakParallel,2);assert.equal(r.metrics.parallelism,2);assert.deepEqual(r.completedRoles,roles);assert.deepEqual(r.reviews.map(x=>x.role),['analyst','ux','accessibility','performance','dependencies','critic','security','quality','release']);assert.equal(r.trace.filter(x=>x.status==='timed').length,12);
+});
+test('parallel review failures drain in-flight work and prevent downstream calls',async()=>{
+ let active=0;const seen=[];
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,parallelism:2,request:async({role})=>{
+  seen.push(role);active++;
+  try{if(role==='analyst')throw Error('Permanent error');await new Promise(resolve=>setTimeout(resolve,5));return designReply(role);}finally{active--;}
+ }});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(active,0);assert.deepEqual(seen,['analyst','ux']);assert.equal(r.publicationAuthorized,false);
+});
+test('parallel veto remains blocking and concurrency is bounded',async()=>{
+ const r=await runPro({prompt:'Conception véhicules',files,designOnly:true,parallelism:2,reviseDesign:true,request:async({role})=>role==='security'?artifact('review.json','{"accept":false,"note":"Risk"}'):designReply(role)});
+ assert.equal(r.status,'blocked');assert.deepEqual(r.vetoes,['security']);assert.equal(r.proposal,null);assert.equal(r.calls,12);
+ for(const parallelism of [0,3,1.5,NaN])await assert.rejects(runPro({prompt:'Conception',files,request:async({role})=>designReply(role),parallelism}),/Invalid agent parallelism/);
+});
