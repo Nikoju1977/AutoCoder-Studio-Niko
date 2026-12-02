@@ -1,3 +1,4 @@
+import { MAX_TASK_PROMPT } from './agentic-pro.mjs';
 // Explicit public source allowlist. No arbitrary URL, file path, shell or private repository.
 export const SOURCE_SHA='85c8bf364e0fa3e38f765a1fb23e0d24d55c1e89';
 export const MISSIONS=Object.freeze({
@@ -61,4 +62,21 @@ export async function designEvidence(id,{codeMode=false,read=readMissionEvidence
   if(codeMode||!/^Evidence HTTP (?:403|429) \(GitHub rate limit exhausted\)$/.test(String(e?.message)))throw e;
   return {sourceCommit:SOURCE_SHA,runs:[],unavailable:true,reason:'GitHub rate limit exhausted',limitations:'No baseline CI evidence retrieved. Do not infer success, failure, license compatibility or permission to modify or release.',publicationAuthorized:false};
  }
+}
+
+/** Keep the complete mission within the engine budget; never silently truncate criteria. */
+export function buildMissionPrompt(id,{codeMode=false,evidence}={}){
+ const brief=missionBrief(id);
+ if(!evidence||!Array.isArray(evidence.runs))throw Error('Missing evidence status');
+ if(codeMode&&evidence.unavailable)throw Error('Code requires baseline evidence');
+ const failed=evidence.runs.some(r=>r.result!=='success');
+ const baseline=evidence.unavailable
+  ? 'Preuves CI et licences indisponibles : aucune réussite présumée, aucune copie tierce, contrôles à planifier.'
+  : failed?'Les tests échoués restent visibles et bloquent la publication. Priorité : remédiation.':'Baseline historique : ne certifie aucun nouveau test.';
+ const mode=codeMode
+  ? 'Propose uniquement la modification du fichier source autorisé, sans exécution ni publication.'
+  : 'Rédige uniquement design-proposal.md, document non exécutable. Aucun changement de source pendant cette mission de conception. Décris les changements futurs, géométries, matériaux et contraintes applicables; pour chaque test, méthode et résultat attendu. Section licences et preuves manquantes. Aucune exécution ni publication.';
+ const prompt=[mode,baseline,'Objectif : '+brief.goal,'Critères : '+brief.criteria].join(' ');
+ if(prompt.length>MAX_TASK_PROMPT)throw Error('Mission exceeds task prompt budget: '+prompt.length);
+ return prompt;
 }

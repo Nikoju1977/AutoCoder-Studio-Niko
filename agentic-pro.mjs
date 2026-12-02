@@ -2,6 +2,7 @@ import { audit, validateFiles } from './code-mode-x.mjs';
 import { parseIdeas } from './code-mode-x-team.mjs';
 const pre=[['analyst','Exigences et critères de réussite'],['ux','Ergonomie et parcours'],['accessibility','Accessibilité et compatibilité'],['performance','RAM, CPU et latence'],['dependencies','Dépendances et licences à vérifier']];
 const post=[['security','Vulnérabilités'],['quality','Régressions et tests à exécuter'],['release','Risques et conditions de revue humaine']];
+export const MAX_TASK_PROMPT=1000;
 export const roles=Object.freeze([...pre.map(x=>x[0]),'innovator','architect','developer','critic',...post.map(x=>x[0])]);
 const schema={type:'object',required:['files'],properties:{files:{type:'array',items:{type:'object',required:['name','content'],properties:{name:{type:'string'},content:{type:'string'}}}}}};
 const reviewers=new Set([...pre,...post].map(x=>x[0]));
@@ -148,7 +149,7 @@ async function runPipeline({prompt,original,request,signal,designOnly,allowedNew
 export async function runPro({prompt,files,request,signal,designOnly=false,allowedNewFiles=[],reviseDesign=false}={}){
  if(typeof designOnly!=='boolean')throw Error('Invalid design mode');
  if(typeof reviseDesign!=='boolean'||(reviseDesign&&!designOnly))throw Error('Invalid design revision mode');
- if(typeof request!=='function'||typeof prompt!=='string'||prompt.trim().length<3||prompt.length>1000)throw Error('Invalid task');
+ if(typeof request!=='function'||typeof prompt!=='string'||prompt.trim().length<3||prompt.length>MAX_TASK_PROMPT)throw Error('Invalid task');
  const original=safe(files);safe([{name:'prompt.md',content:prompt}]);
  if(!Array.isArray(allowedNewFiles)||allowedNewFiles.length>3||(designOnly&&allowedNewFiles.length))throw Error('Invalid new-file scope');
  const existing=new Set(original.map(f=>f.name.toLowerCase()));

@@ -40,8 +40,9 @@ test('failed baseline permits only a scoped corrective proposal, never a release
 test('design-only mission distinguishes future remediation from immediate source changes',async()=>{
  const {readFile}=await import('node:fs/promises');
  const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
- assert.match(script,/Aucun changement de source pendant cette mission de conception/);
- assert.match(script,/Les tests échoués restent visibles et bloquent la publication/);
+ const prompt=buildMissionPrompt('vehicles',{evidence:{runs:[{result:'failure'}]}});
+ assert.match(prompt,/Aucun changement de source pendant cette mission de conception/);
+ assert.match(prompt,/Les tests échoués restent visibles et bloquent la publication/);
  assert.match(script,/designOnly:!codeMode/);
  assert.match(script,/reviseDesign:!codeMode/);
  assert.match(script,/publicationAuthorized:false/);
@@ -63,4 +64,36 @@ test('design degradation skips repository search and preserves release block',as
  assert.match(script,/evidence\.unavailable\?\{query:m\.query/);
  assert.match(script,/designEvidence\(id,\{codeMode\}\)/);
  assert.match(script,/releaseEligible:false,evidenceUnavailable:/);
+});
+
+import {buildMissionPrompt} from '../cloud-missions.mjs';
+import {MAX_TASK_PROMPT,roles,runPro} from '../agentic-pro.mjs';
+test('all four missions fit the actual engine prompt limit without dropping goals or criteria',()=>{
+ for(const id of Object.keys(MISSIONS)){
+  const brief=missionBrief(id);
+  for(const evidence of [{runs:[{result:'success'}]},{runs:[{result:'failure'}]},{runs:[],unavailable:true}]){
+   for(const codeMode of [false,true]){
+    if(codeMode&&evidence.unavailable){assert.throws(()=>buildMissionPrompt(id,{codeMode,evidence}),/baseline evidence/);continue;}
+    const prompt=buildMissionPrompt(id,{codeMode,evidence});
+    assert.ok(prompt.length<=MAX_TASK_PROMPT,id+' length '+prompt.length);
+    assert.ok(prompt.includes(brief.goal));assert.ok(prompt.includes(brief.criteria));
+    assert.match(prompt,/publication/);
+    if(evidence.unavailable)assert.match(prompt,/aucune copie tierce/);
+    if(!codeMode)assert.match(prompt,/document non exécutable/);
+   }
+  }
+ }
+});
+test('rate-limited vehicle mission passes actual runPro intake and reaches all twelve roles',async()=>{
+ const prompt=buildMissionPrompt('vehicles',{evidence:{runs:[],unavailable:true}});
+ const seen=[];const artifact=(name,content)=>({files:[{name,content}]});
+ const r=await runPro({prompt,files:[{name:'source.md',content:'public source'}],designOnly:true,request:async({role,prompt:full})=>{
+  seen.push(role);assert.ok(full.length<=4000);assert.ok(full.includes(prompt));
+  if(role==='innovator')return artifact('ideas.json','{"ideas":[{"title":"A","benefit":"B","effort":"low","test":"C"}]}');
+  if(role==='architect')return artifact('plan.md','Plan');
+  if(role==='developer')return artifact('design-proposal.md','Conception originale et tests futurs.');
+  if(role==='critic')return artifact('review.json','{"accept":true,"issues":[]}');
+  return artifact('review.json','{"accept":true,"note":"OK"}');
+ }});
+ assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.status,'review_required');assert.equal(r.publicationAuthorized,false);assert.equal(r.testsExecuted,false);
 });
