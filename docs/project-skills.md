@@ -75,3 +75,14 @@ node --test tests/skill-router.test.mjs
 | [White-hat](https://github.com/Nikoju1977/White-hat) | Mainteneurs logiciels | Revue de sécurité défensive | defensive-security |
 
 Les compétences communes evidence-first et frugal-runtime s'appliquent à chaque projet. Les licences et attributions restent inchangées. Les dépôts de santé restent des prototypes de recherche non cliniques. Les références historiques et le moteur tiers Wan2GP ont un intérêt de documentation, sans promesse de produit original.
+
+## Préparation et exécution explicite par lots
+
+Créer un fichier JSON **local hors dépôt** avec `projects` (1 à 6), `maxCalls` (3 à 24) et `maxTokens` (128 à 4096). Chaque entrée contient `scope: "public"`, `repo: "Nikoju1977/N8V"`, `id`, `priority` et `files` (tableau des fichiers explicitement sélectionnés, avec name et content). La préparation réutilise la validation et les budgets de la queue locale.
+
+```sh
+node scripts/prepare-skill-batch.mjs /chemin/prive/input.json > /chemin/prive/mission.json
+node scripts/local-missions.mjs /chemin/prive/mission.json http://127.0.0.1:8080 MODELE_LOCAL
+```
+
+Pour un projet privé autorisé, utiliser scope "private-local" avec un profile local contenant value, audience, goal et skills (1 à 3 identifiants du registre). Aucun nom privé réel n'est intégré au code public. Le programme ne vérifie pas lui-même la visibilité ni les droits GitHub ; le responsable doit vérifier ces éléments avant usage. Les fichiers d'entrée, missions et résultats contiennent potentiellement le code privé : les conserver hors dépôt et ne pas les partager. Le modèle local doit être configuré sans relais cloud et avec une politique de confidentialité appropriée ; l'adresse loopback ne suffit pas à prouver cela. Aucun résultat n'est appliqué ni publié automatiquement. Test de chaîne avec transport simulé, pas de modèle réel installé ni de mission exécutée sur les cinq dépôts privés.
