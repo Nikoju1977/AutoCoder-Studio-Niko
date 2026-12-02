@@ -1,5 +1,19 @@
 # AutoCoder 2.0 — Studio Niko Design
 
+<p align="center"><img src="studio-niko-project-cover.svg" width="1200" alt="AUTOCODER PRO — illustration de l'identité graphique Studio Niko" /></p>
+
+**Développeurs et mainteneurs** · Édition locale, analyse et orchestration de missions avec validation.
+
+[Skills](docs/project-skills.md) · [Evidence Gate](docs/project-evidence.md) · [Innovation](docs/innovation-engine.md) · [Charte graphique](docs/visual-system.md) · [Contrôles GitHub](https://github.com/Nikoju1977/AutoCoder-Studio-Niko/actions)
+
+| Repères | État |
+| --- | --- |
+| Preuves | [Contrôle antérieur vérifié](https://github.com/Nikoju1977/AutoCoder-Studio-Niko/pull/42) — consulter la révision associée. |
+| Limites | Les missions réelles nécessitent un modèle configuré ; aucune autonomie globale garantie. |
+
+*La bannière est une illustration graphique, non une capture de l'application. Les droits et attributions restent ceux du dépôt.*
+
+
 **Browser-native development workspace · Local-first editor · Optional server-side AI**
 
 [![Source](https://img.shields.io/badge/source-public-blue)](https://github.com/Nikoju1977/AutoCoder-Studio-Niko) [![License](https://img.shields.io/badge/license-restricted-lightgrey)](LICENSE.md) [![Runtime](https://img.shields.io/badge/runtime-Python%20%2F%20WebAssembly-blue)](py-worker.js)
