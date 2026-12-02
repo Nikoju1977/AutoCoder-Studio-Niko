@@ -49,3 +49,12 @@ export async function inspectShortlist(candidates,options={}){
  }
  return result;
 }
+
+// Optional public discovery may fail closed to an empty shortlist in design mode only.
+export async function designScout(query,{codeMode=false,search=scout}={}){
+ try{return await search(query);}
+ catch(e){
+  if(codeMode||!/^GitHub search HTTP (403|429)$/.test(String(e?.message)))throw e;
+  return {query,source:'GitHub public repository search unavailable',unavailable:true,reason:String(e.message),incomplete:true,candidates:[],licenseCompatibilityVerified:false,securityVerified:false,runtimeCostVerified:false,installationAuthorized:false};
+ }
+}

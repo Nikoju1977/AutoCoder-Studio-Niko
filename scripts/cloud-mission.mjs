@@ -1,6 +1,6 @@
 import {writeFile,mkdir} from 'node:fs/promises';
 import {mission,buildMissionPrompt,readMissionSource,designEvidence,SOURCE_SHA} from '../cloud-missions.mjs';
-import {scout,inspectShortlist} from '../opensource-scout.mjs';
+import {designScout,inspectShortlist} from '../opensource-scout.mjs';
 import {localTransport,runPro} from '../agentic-pro.mjs';
 const output='cloud-evidence';
 await mkdir(output,{recursive:true});
@@ -12,7 +12,7 @@ try{
  const evidence=await designEvidence(id,{codeMode});
  report={...report,evidence};
  await writeFile(output+'/baseline-evidence.json',JSON.stringify(evidence,null,2));
- const found=evidence.unavailable?{query:m.query,source:'not retrieved: GitHub rate limit',incomplete:true,candidates:[],licenseCompatibilityVerified:false,installationAuthorized:false}:await scout(m.query);
+ const found=evidence.unavailable?{query:m.query,source:'not retrieved: GitHub rate limit',incomplete:true,candidates:[],licenseCompatibilityVerified:false,installationAuthorized:false}:await designScout(m.query,{codeMode});
  report={...report,source:src.url,scout:found};
  await writeFile(output+'/scout.json',JSON.stringify(found,null,2));
  const licenseEvidence=await inspectShortlist(found.candidates);
@@ -24,7 +24,7 @@ try{
  if(codeMode&&baselineFailed)console.log('Baseline QA failed: corrective proposal only; release remains blocked');
  const prompt=buildMissionPrompt(id,{codeMode,evidence});
  report.promptChars=prompt.length;
- const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)}];
+ const files=[codeMode?{name:m.path.split('/').pop(),content:src.file.content}:src.file,{name:'candidates.json',content:JSON.stringify(candidates)},{name:'baseline-evidence.json',content:JSON.stringify(evidence)},{name:'scout-status.json',content:JSON.stringify({unavailable:!!(evidence.unavailable||found.unavailable),incomplete:!!found.incomplete,source:found.source,reason:found.reason??null,licenseCompatibilityVerified:false,installationAuthorized:false,constraint:'No unverified third-party code or assets. An unavailable search is not proof of absence or authorization.'})}];
  const transport=localTransport({model:process.env.NIKO_OLLAMA_MODEL,timeoutMs:180000,keepAliveSeconds:300,designOnly:!codeMode});
  const request=async args=>{console.log('Agent requested:',args.role);const answer=await transport(args);console.log('Agent responded:',args.role);return answer;};
  const parallelism=Number(process.env.NIKO_AGENT_PARALLELISM||1);
