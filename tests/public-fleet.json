@@ -1,6 +1,11 @@
 {
-  "date": "2026-11-25",
+  "date": "2026-12-02",
   "repositories": [
+    {
+      "name": "Acid-groove-by-Niko",
+      "branch": "main",
+      "empty": false
+    },
     {
       "name": "aegis-earth-mobile",
       "branch": "main",
@@ -152,7 +157,17 @@
       "empty": false
     },
     {
+      "name": "Niko-3D-VIBES",
+      "branch": "main",
+      "empty": false
+    },
+    {
       "name": "niko-commande-live-tik-tok",
+      "branch": "main",
+      "empty": false
+    },
+    {
+      "name": "Niko-Earth-Street",
       "branch": "main",
       "empty": false
     },
@@ -219,7 +234,7 @@
     {
       "name": "rf-metrolgy-pro",
       "branch": "main",
-      "empty": true
+      "empty": false
     },
     {
       "name": "RF-Metrology-Pro",
@@ -238,6 +253,11 @@
     },
     {
       "name": "SCAN-BIOMEDICAL",
+      "branch": "main",
+      "empty": false
+    },
+    {
+      "name": "Symbiosis",
       "branch": "main",
       "empty": false
     },
