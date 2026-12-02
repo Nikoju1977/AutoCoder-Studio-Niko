@@ -1,0 +1,744 @@
+{
+  "version": 1,
+  "scope": "public",
+  "date": "2026-12-02",
+  "skills": {
+    "evidence-first": {
+      "method": "Relever le commit, les fonctions présentes et leurs limites ; confronter la proposition à un cas utilisateur concret.",
+      "proof": "Test reproductible, révision exacte, écart restant."
+    },
+    "frugal-runtime": {
+      "method": "Mesurer avant/après sur mêmes entrées ; borner mémoire, caches et tâches ; conserver la qualité utile.",
+      "proof": "Mesure CPU/RAM ou taille, scénario identique, régression fonctionnelle."
+    },
+    "audio-dsp": {
+      "method": "Générer des signaux déterministes, vérifier niveaux, fréquence, durée et export PCM ; privilégier synthèse locale.",
+      "proof": "Signal non silencieux, fini, WAV valide, écoute humaine distincte."
+    },
+    "cinema-pipeline": {
+      "method": "Tester la chaîne média import, prévisualisation, montage, export avec médias libres ou synthétiques.",
+      "proof": "Fichier exporté, métadonnées et lecture ; distinguer génération distante."
+    },
+    "world-3d": {
+      "method": "Vérifier navigation, transitions, ressources GPU et compatibilité tactile ; séparer géométrie mesurée et simulée.",
+      "proof": "Test WebGL, parcours navigateur, FPS/RAM mesurés si disponibles."
+    },
+    "creative-generative": {
+      "method": "Établir une graine reproductible, une intention esthétique et des variations contrôlables.",
+      "proof": "Sortie exportée, comparaison visuelle ou sonore, retour humain séparé."
+    },
+    "privacy-health": {
+      "method": "Utiliser uniquement des données fictives ; inventorier flux, stockage, droits, effacement et allégations ; isoler toute fonction clinique non validée.",
+      "proof": "Tests de confidentialité et de refus ; aucune certification ni recommandation clinique."
+    },
+    "metric-reference": {
+      "method": "Comparer calculs à des cas de référence indépendants et documenter unités, hypothèses et incertitudes.",
+      "proof": "Jeu de référence et tolérances ; aucune accréditation implicite."
+    },
+    "source-integrity": {
+      "method": "Vérifier dates, provenance, licences, liens et données manquantes ; ne pas transformer un stub en résultat réel.",
+      "proof": "Sources datées, échantillon vérifié, erreur explicite."
+    },
+    "workflow-local": {
+      "method": "Tester parcours de travail, persistance, restauration et permissions ; traiter services distants comme facultatifs ou conditionnels.",
+      "proof": "Round-trip de données fictives et scénario de panne."
+    },
+    "game-playability": {
+      "method": "Tester collisions, progression, tactile et états de fin ; rendre la simulation reproductible.",
+      "proof": "Partie automatisée et essai de maniabilité distinct."
+    },
+    "heritage-review": {
+      "method": "Comparer variantes, préserver historique, licences et code distinct ; traiter les dépôts documentaires comme tels.",
+      "proof": "Diff au commit exact et décision justifiée, sans suppression automatique."
+    },
+    "defensive-security": {
+      "method": "Limiter l'audit aux dépôts autorisés et aux données bénignes ; vérifier secrets, permissions et faux positifs.",
+      "proof": "Tests de sécurité défensifs et périmètre, pas de certification."
+    }
+  },
+  "projects": [
+    {
+      "repo": "Acid-groove-by-Niko",
+      "value": "Composition rave exportable",
+      "audience": "Producteurs électroniques",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Écouter et valider un arrangement long WAV/MIDI.",
+      "status": "proposed"
+    },
+    {
+      "repo": "aegis-earth-mobile",
+      "value": "Exploration cartographique mobile",
+      "audience": "Explorateurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "world-3d"
+      ],
+      "goal": "Vérifier repli 2D et navigation tactile.",
+      "status": "proposed"
+    },
+    {
+      "repo": "agent-biometrique",
+      "value": "Laboratoire de capture caméra",
+      "audience": "Développeurs vision",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Vérifier arrêt caméra sans mesure biométrique.",
+      "status": "proposed"
+    },
+    {
+      "repo": "applewatchcadrans",
+      "value": "Prototypage graphique de cadrans",
+      "audience": "Designers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Exporter PNG/SVG sûrs sans promettre watchOS.",
+      "status": "proposed"
+    },
+    {
+      "repo": "AutoCoder-Studio-Niko",
+      "value": "Maintenance logicielle traçable",
+      "audience": "Développeurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "defensive-security"
+      ],
+      "goal": "Valider une mission locale reproductible et son budget.",
+      "status": "proposed"
+    },
+    {
+      "repo": "AutoEntrepreneur-1M",
+      "value": "Structuration de projets d’activité",
+      "audience": "Porteurs de projet",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Vérifier la pertinence des rapports déterministes.",
+      "status": "proposed"
+    },
+    {
+      "repo": "aylina-is-cooking",
+      "value": "Organisation de recettes et portions",
+      "audience": "Cuisiniers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Vérifier données nutritionnelles et allergènes sans traitement.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Bouh-delivery",
+      "value": "Jeu automobile narratif Halloween",
+      "audience": "Joueurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "game-playability"
+      ],
+      "goal": "Tester missions, tactile et collisions.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Boutique-morgane",
+      "value": "Vitrine et demandes de contact",
+      "audience": "Créateurs indépendants",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Tester contact et distribution sans prétendre au paiement.",
+      "status": "proposed"
+    },
+    {
+      "repo": "cockpit-mecaria",
+      "value": "Exercices qualité industrielle",
+      "audience": "Techniciens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "metric-reference"
+      ],
+      "goal": "Comparer SPC/R&R/TRS à des cas de référence.",
+      "status": "proposed"
+    },
+    {
+      "repo": "compagnon-diabete",
+      "value": "Journal descriptif et sauvegarde",
+      "audience": "Concepteurs santé",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Tester restauration chiffrée sur données fictives.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Cosmo-citrouille",
+      "value": "Arcade procédurale thématique",
+      "audience": "Joueurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "game-playability"
+      ],
+      "goal": "Tester boss, score et progression.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Dbmetre-pro",
+      "value": "Visualisation numérique du son",
+      "audience": "Musiciens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Comparer RMS/FFT à des signaux connus, sans SPL certifié.",
+      "status": "proposed"
+    },
+    {
+      "repo": "dermato-ai",
+      "value": "Recherche sur les interfaces image",
+      "audience": "Développeurs vision",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Supprimer les scores trompeurs ; images fictives.",
+      "status": "proposed"
+    },
+    {
+      "repo": "EBM-BRETONNE.",
+      "value": "Synthèse musicale EBM et fest-noz",
+      "audience": "Musiciens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Tester les six voies et écouter les motifs.",
+      "status": "proposed"
+    },
+    {
+      "repo": "fibrobot",
+      "value": "Compagnon documentaire expérimental",
+      "audience": "Concepteurs santé",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Vérifier sources, coffre et flux IA sans conseil clinique.",
+      "status": "proposed"
+    },
+    {
+      "repo": "fibrocare",
+      "value": "Journal descriptif et graphiques",
+      "audience": "Concepteurs santé",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Tester graphiques et sauvegarde fictive.",
+      "status": "proposed"
+    },
+    {
+      "repo": "galerie-studio-niko",
+      "value": "Exposition numérique interactive",
+      "audience": "Artistes et commissaires",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "world-3d"
+      ],
+      "goal": "Tester parcours, sauvegarde et droits des œuvres.",
+      "status": "proposed"
+    },
+    {
+      "repo": "handimonde",
+      "value": "Lecture des données d’accessibilité",
+      "audience": "Associations et usagers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "source-integrity"
+      ],
+      "goal": "Afficher provenance et inconnues sans garantir accessibilité.",
+      "status": "proposed"
+    },
+    {
+      "repo": "ia-studio-cine",
+      "value": "Atelier de création audiovisuelle",
+      "audience": "Cinéastes",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "cinema-pipeline"
+      ],
+      "goal": "Vérifier import-timeline-export avec médias synthétiques.",
+      "status": "proposed"
+    },
+    {
+      "repo": "jarvisdiabete",
+      "value": "Assistant documentaire et journal manuel",
+      "audience": "Concepteurs santé",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Contrôler sources et absence de calcul de dose.",
+      "status": "proposed"
+    },
+    {
+      "repo": "job-search",
+      "value": "Recherche et classement d’offres",
+      "audience": "Chercheurs d’emploi",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "source-integrity"
+      ],
+      "goal": "Vérifier dates, liens et classement explicable.",
+      "status": "proposed"
+    },
+    {
+      "repo": "l-ultime-confrontation",
+      "value": "Présentation d’un univers littéraire",
+      "audience": "Auteurs et lecteurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Vérifier couverture, droits et médias.",
+      "status": "proposed"
+    },
+    {
+      "repo": "le-jardin-de-niko",
+      "value": "Journal du jardin et météo",
+      "audience": "Jardiniers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "heritage-review"
+      ],
+      "goal": "Comparer la variante au projet de référence.",
+      "status": "proposed"
+    },
+    {
+      "repo": "les-annales-akashiques",
+      "value": "Narration symbolique interactive",
+      "audience": "Auteurs et lecteurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Tester narration et confidentialité sans allégation surnaturelle.",
+      "status": "proposed"
+    },
+    {
+      "repo": "medicalvisionproai",
+      "value": "Exploration technique DICOM/MPR",
+      "audience": "Développeurs imagerie",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Comparer projections synthétiques et contrôler transmissions.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Medivision-ai-pro",
+      "value": "Base PWA expérimentale",
+      "audience": "Développeurs web",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "heritage-review"
+      ],
+      "goal": "Clarifier licences du starter et reproduire le build.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Metrology-OS",
+      "value": "Exercices d’incertitude de mesure",
+      "audience": "Techniciens en formation",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "metric-reference"
+      ],
+      "goal": "Tester calculs indépendants sans certification.",
+      "status": "proposed"
+    },
+    {
+      "repo": "miaotris",
+      "value": "Jeu de blocs à thème félin",
+      "audience": "Joueurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "game-playability"
+      ],
+      "goal": "Vérifier rotations, score et fin de partie.",
+      "status": "proposed"
+    },
+    {
+      "repo": "N8V",
+      "value": "Synthétiseur 37 notes et capture",
+      "audience": "Musiciens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Valider WAV et mémoire des captures.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Neural-Art-mars-2026",
+      "value": "Peinture générative WebGL",
+      "audience": "Artistes numériques",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Produire une sortie reproductible et exportable.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Niko-3D-VIBES",
+      "value": "Avatar et mouvement créatif",
+      "audience": "Performeurs et artistes",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "world-3d"
+      ],
+      "goal": "Tester maillage et caméra avec données synthétiques.",
+      "status": "proposed"
+    },
+    {
+      "repo": "niko-commande-live-tik-tok",
+      "value": "Conducteur de live local",
+      "audience": "DJ et régisseurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Tester setlist et restauration JSON sans commande TikTok.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Niko-Earth-Street",
+      "value": "Exploration géographique immersive",
+      "audience": "Explorateurs et créateurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "world-3d"
+      ],
+      "goal": "Mesurer navigation, relief, FPS et mémoire.",
+      "status": "proposed"
+    },
+    {
+      "repo": "niko-music-lab",
+      "value": "Recherche de timbres EBM",
+      "audience": "Musiciens et développeurs DSP",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Tester signal non silencieux et paramètres.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Niko-Ultravision",
+      "value": "Restauration et résolution vidéo",
+      "audience": "Vidéastes",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "cinema-pipeline"
+      ],
+      "goal": "Comparer médias libres et artefacts, sans fidélité garantie.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Nikoassist",
+      "value": "Assistant personnel léger",
+      "audience": "Utilisateurs web",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Tester parcours sans clé et panne fournisseur.",
+      "status": "proposed"
+    },
+    {
+      "repo": "nikogroove",
+      "value": "Préservation d’une variante musicale",
+      "audience": "Musiciens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "heritage-review"
+      ],
+      "goal": "Comparer patterns et audio avant mutualisation.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Nikoju1977",
+      "value": "Portfolio et preuves de maintenance",
+      "audience": "Collaborateurs et recruteurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime"
+      ],
+      "goal": "Vérifier catalogue, registre et preuves.",
+      "status": "proposed"
+    },
+    {
+      "repo": "oeil-hermes",
+      "value": "Graphe narratif symbolique bilingue",
+      "audience": "Créateurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Vérifier confidentialité des liens et limites des calculs.",
+      "status": "proposed"
+    },
+    {
+      "repo": "OPENVITA-DT1",
+      "value": "Prototype de journal glycémique descriptif",
+      "audience": "Concepteurs santé",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Isoler heuristiques non validées et tester données fictives.",
+      "status": "proposed"
+    },
+    {
+      "repo": "oracle-du-jardinier",
+      "value": "Organisation du jardin et météo",
+      "audience": "Jardiniers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "source-integrity"
+      ],
+      "goal": "Vérifier météo et notes, sans mesure du pH par photo.",
+      "status": "proposed"
+    },
+    {
+      "repo": "presentation-medtronic",
+      "value": "Maquette de présentation indépendante",
+      "audience": "Designers",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "heritage-review"
+      ],
+      "goal": "Compléter le HTML/CSS sans affiliation revendiquée.",
+      "status": "proposed"
+    },
+    {
+      "repo": "purescanai",
+      "value": "Étude des limites de la vision multimodale",
+      "audience": "Développeurs vision",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Contrôler flux et supprimer scores non mesurés.",
+      "status": "proposed"
+    },
+    {
+      "repo": "radar-de-niko",
+      "value": "Veille documentée et dédoublonnée",
+      "audience": "Documentalistes",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "source-integrity"
+      ],
+      "goal": "Vérifier RSS/JSONL et distinguer stubs et actualités.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Rave-Generator-2",
+      "value": "Esquisses acid et rave",
+      "audience": "Producteurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Tester export réel, MIDI et restauration.",
+      "status": "proposed"
+    },
+    {
+      "repo": "rf-metrolgy-pro",
+      "value": "Redirection historique documentaire",
+      "audience": "Utilisateurs d’anciens liens",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "heritage-review"
+      ],
+      "goal": "Vérifier lien RF ; aucune application autonome.",
+      "status": "proposed"
+    },
+    {
+      "repo": "RF-Metrology-Pro",
+      "value": "Ressources de métrologie RF",
+      "audience": "Techniciens en formation",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "metric-reference"
+      ],
+      "goal": "Comparer à des références sans mesure certifiée.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Ron-",
+      "value": "Assistant multimodal à moteurs explicites",
+      "audience": "Utilisateurs et développeurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Tester les moteurs locaux réels et les limites réseau.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Sage-companion",
+      "value": "Interaction vocale et mémoire locale",
+      "audience": "Utilisateurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "workflow-local"
+      ],
+      "goal": "Tester effacement, permissions et coûts conditionnels.",
+      "status": "proposed"
+    },
+    {
+      "repo": "SCAN-BIOMEDICAL",
+      "value": "Recherche de repères faciaux",
+      "audience": "Développeurs vision",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "privacy-health"
+      ],
+      "goal": "Tester géométrie et arrêt caméra sans mesure médicale.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Symbiosis",
+      "value": "Installation audiovisuelle sur le vivant",
+      "audience": "Musées et résidences",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Tester projection et retour artistique sans modèle biologique validé.",
+      "status": "proposed"
+    },
+    {
+      "repo": "tarot-de-niko",
+      "value": "Tirages et narration symbolique",
+      "audience": "Amateurs de symbolique",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "creative-generative"
+      ],
+      "goal": "Vérifier les 78 cartes, droits et coffre.",
+      "status": "proposed"
+    },
+    {
+      "repo": "the-lovestronautes-machine",
+      "value": "Production musicale multipiste",
+      "audience": "Producteurs",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "audio-dsp"
+      ],
+      "goal": "Tester pistes, restauration et export longue durée.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Vision-IA",
+      "value": "Préproduction cinématographique",
+      "audience": "Équipes de tournage",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "cinema-pipeline"
+      ],
+      "goal": "Créer et restaurer un dossier fictif en protégeant les données.",
+      "status": "proposed"
+    },
+    {
+      "repo": "Wan2GP",
+      "value": "Évaluation d’un moteur vidéo tiers",
+      "audience": "Chercheurs vidéo",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "cinema-pipeline"
+      ],
+      "goal": "Qualifier matériel GPU et licence ; ne pas réapproprier le code.",
+      "status": "proposed"
+    },
+    {
+      "repo": "White-hat",
+      "value": "Revue de sécurité défensive",
+      "audience": "Mainteneurs logiciels",
+      "skills": [
+        "evidence-first",
+        "frugal-runtime",
+        "defensive-security"
+      ],
+      "goal": "Tester faux positifs et périmètre autorisé.",
+      "status": "proposed"
+    }
+  ]
+}
