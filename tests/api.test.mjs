@@ -139,3 +139,32 @@ test('le statut refuse les méthodes non GET et ne divulgue aucune variable secr
     else process.env.AUTOCODER_ACCESS_TOKEN = previousToken;
   }
 });
+
+
+test('le contexte refuse les alias identiques ou différant uniquement par la casse avant tout appel IA', async () => {
+  await withEnv({ OPENAI_API_KEY: 'test-key', AUTOCODER_ACCESS_TOKEN: TOKEN }, async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      return { ok: true, json: async () => validModelResponse() };
+    };
+    try {
+      for (const secondName of ['main.py', 'Main.py', 'MAIN.py']) {
+        const res = await callGenerate({ body: {
+          provider: 'openai', prompt: 'Corriger les fichiers',
+          files: [{ name: 'main.py', content: 'print(1)' }, { name: secondName, content: 'print(2)' }],
+        } });
+        assert.equal(res.statusCode, 400);
+        assert.equal(res.body.error, 'Noms de fichiers de contexte en doublon.');
+        assert.equal(calls, 0);
+      }
+      const res = await callGenerate({ body: {
+        provider: 'openai', prompt: 'Corriger les fichiers',
+        files: [{ name: 'main.py', content: 'print(1)' }, { name: 'other.py', content: 'print(2)' }],
+      } });
+      assert.equal(res.statusCode, 200);
+      assert.equal(calls, 1);
+    } finally { globalThis.fetch = originalFetch; }
+  });
+});
