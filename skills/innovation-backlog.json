@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "scope": "public",
+  "status": "hypotheses_not_verified",
+  "projects": [
+    {
+      "repo": "Acid-groove-by-Niko",
+      "title": "Signature sonore reproductible par genre",
+      "proposal": "Créer des profils DSP paramétrables et une graine de morceau, sans imitation de titres.",
+      "acceptance": "Comparer deux rendus de même graine, puis diversité entre graines et WAV valide."
+    },
+    {
+      "repo": "aegis-earth-mobile",
+      "title": "Mode cartographique frugal",
+      "proposal": "Choisir un niveau de détail adapté au téléphone avec repli 2D.",
+      "acceptance": "Simuler WebGL indisponible et vérifier parcours identique en 2D."
+    },
+    {
+      "repo": "agent-biometrique",
+      "title": "Banc de test caméra respectueux de la vie privée",
+      "proposal": "Afficher l'état des permissions et de la capture sans calcul biométrique.",
+      "acceptance": "Tester refus, arrêt des pistes et absence de transmission avec caméra simulée."
+    },
+    {
+      "repo": "applewatchcadrans",
+      "title": "Générateur de compositions de cadrans",
+      "proposal": "Paramétrer palettes, contraste et géométrie ; exporter SVG sans scripts.",
+      "acceptance": "Vérifier exports déterministes, contraste et absence de balises actives."
+    },
+    {
+      "repo": "AutoCoder-Studio-Niko",
+      "title": "Comparateur de candidats reproductible",
+      "proposal": "Associer proposition, diff, test et budget au même commit.",
+      "acceptance": "Rejeter une preuve d'un autre SHA et une proposition hors périmètre."
+    },
+    {
+      "repo": "AutoEntrepreneur-1M",
+      "title": "Simulateur de scénarios de projet",
+      "proposal": "Comparer des hypothèses modifiables sans prévision de revenu garantie.",
+      "acceptance": "Vérifier calculs sur entrées fixes et afficher les hypothèses."
+    },
+    {
+      "repo": "aylina-is-cooking",
+      "title": "Carnet de recettes à provenance explicite",
+      "proposal": "Associer portions, source nutritionnelle et allergènes connus ou inconnus.",
+      "acceptance": "Tester conversion des portions et avertissement de donnée manquante sans conseil médical."
+    },
+    {
+      "repo": "Bouh-delivery",
+      "title": "Défis rejouables à graine fixe",
+      "proposal": "Produire des parcours équilibrés sans modifier les règles fondamentales.",
+      "acceptance": "Comparer deux parcours de même graine et vérifier collisions et objectifs."
+    },
+    {
+      "repo": "Boutique-morgane",
+      "title": "Vitrine accessible hors connexion",
+      "proposal": "Prévisualiser catalogue et panier de demande sans simuler un paiement.",
+      "acceptance": "Tester accès clavier, repli réseau et absence de confirmation de paiement fictive."
+    },
+    {
+      "repo": "cockpit-mecaria",
+      "title": "Atelier de mesures de référence",
+      "proposal": "Créer des jeux synthétiques SPC/R&R/TRS avec hypothèses affichées.",
+      "acceptance": "Comparer les résultats à des calculs indépendants et unités cohérentes."
+    },
+    {
+      "repo": "compagnon-diabete",
+      "title": "Journal descriptif portable",
+      "proposal": "Documenter et vérifier export/restauration chiffrés sur données fictives.",
+      "acceptance": "Tester round-trip, mot de passe erroné et absence de recommandations de dose."
+    },
+    {
+      "repo": "Cosmo-citrouille",
+      "title": "Progression adaptative explicable",
+      "proposal": "Ajuster des paramètres de difficulté bornés sans changer score ni durée.",
+      "acceptance": "Vérifier les 140 mondes, 14 boss et objectifs invariants."
+    },
+    {
+      "repo": "Dbmetre-pro",
+      "title": "Analyse spectrale reproductible",
+      "proposal": "Ajouter une entrée synthétique de test et signaler dBFS plutôt que SPL non étalonné.",
+      "acceptance": "Comparer FFT/RMS d'un sinus connu et du silence."
+    },
+    {
+      "repo": "dermato-ai",
+      "title": "Laboratoire d'image non clinique",
+      "proposal": "Visualiser transformations géométriques sur images synthétiques sans score cutané.",
+      "acceptance": "Tester refus d'analyse clinique et absence d'envoi automatique."
+    },
+    {
+      "repo": "EBM-BRETONNE.",
+      "title": "Morphing rythmique et timbral",
+      "proposal": "Interpoler les motifs EBM/fest-noz sans rupture de transport.",
+      "acceptance": "Tester limites, déterminisme et signal non silencieux."
+    },
+    {
+      "repo": "fibrobot",
+      "title": "Bibliothèque documentaire traçable",
+      "proposal": "Relier chaque réponse documentaire à une source et signaler les inconnues.",
+      "acceptance": "Tester sources absentes et refus de conseil thérapeutique personnalisé."
+    },
+    {
+      "repo": "fibrocare",
+      "title": "Visualisation descriptive de journal",
+      "proposal": "Permettre une comparaison de périodes sans inférer de diagnostic.",
+      "acceptance": "Tester dates, données fictives manquantes et sauvegarde."
+    },
+    {
+      "repo": "galerie-studio-niko",
+      "title": "Parcours d'exposition adaptatif",
+      "proposal": "Construire un parcours avec manifeste d'œuvres et mode de visite léger.",
+      "acceptance": "Tester droits renseignés, navigation clavier et repli 2D."
+    },
+    {
+      "repo": "handimonde",
+      "title": "Carte d'accessibilité avec incertitude",
+      "proposal": "Distinguer accessibilité déclarée, inconnue et date de source.",
+      "acceptance": "Vérifier données absentes et affichage sans garantie d'accès."
+    },
+    {
+      "repo": "ia-studio-cine",
+      "title": "Storyboard et plan de tournage interopérables",
+      "proposal": "Relier plans, médias et chronologie dans un manifeste local.",
+      "acceptance": "Tester export/import sans perte sur médias synthétiques."
+    },
+    {
+      "repo": "jarvisdiabete",
+      "title": "Assistant documentaire hors ligne borné",
+      "proposal": "Séparer journal manuel et documentation, sans calcul de dose.",
+      "acceptance": "Tester mode sans réseau et refus des recommandations de traitement."
+    },
+    {
+      "repo": "job-search",
+      "title": "Classement explicable des offres",
+      "proposal": "Afficher les critères, dates et motifs de classement modifiables.",
+      "acceptance": "Tester entrées fictives, égalités et offres périmées."
+    },
+    {
+      "repo": "l-ultime-confrontation",
+      "title": "Présentation littéraire accessible",
+      "proposal": "Construire un parcours de lecture à sections et médias sous droits vérifiés.",
+      "acceptance": "Tester navigation clavier, médias absents et liens externes."
+    },
+    {
+      "repo": "le-jardin-de-niko",
+      "title": "Comparatif de variantes de jardin",
+      "proposal": "Identifier fonctions propres et données réutilisables sans écraser la variante.",
+      "acceptance": "Comparer commits et tester un export de journal fictif."
+    },
+    {
+      "repo": "les-annales-akashiques",
+      "title": "Atelier de fiction symbolique",
+      "proposal": "Créer des récits à graine et consentement de sauvegarde explicite.",
+      "acceptance": "Tester reproductibilité et effacement, sans promesse de vérité surnaturelle."
+    },
+    {
+      "repo": "medicalvisionproai",
+      "title": "Banc d'imagerie synthétique",
+      "proposal": "Créer un volume géométrique de référence pour tester les projections locales.",
+      "acceptance": "Comparer MIP/MinIP au volume connu, sans images patient ni diagnostic."
+    },
+    {
+      "repo": "Medivision-ai-pro",
+      "title": "Laboratoire de PWA sobre",
+      "proposal": "Qualifier le starter tiers pour des modules génériques sans revendication médicale.",
+      "acceptance": "Vérifier licence, build et mise en cache sur données fictives."
+    },
+    {
+      "repo": "Metrology-OS",
+      "title": "Calculs de référence documentés",
+      "proposal": "Ajouter des exemples d'incertitude et de bande de garde avec unités explicites.",
+      "acceptance": "Comparer à un jeu indépendant ; aucune certification."
+    },
+    {
+      "repo": "miaotris",
+      "title": "Mode défi déterministe",
+      "proposal": "Ajouter des suites de pièces reproductibles pour tester jouabilité.",
+      "acceptance": "Vérifier rotation, collision et score à séquence identique."
+    },
+    {
+      "repo": "N8V",
+      "title": "Banc de synthèse et mémoire PCM",
+      "proposal": "Ajouter des scénarios de capture et mesure de ressources reproductibles.",
+      "acceptance": "Comparer durée, canaux et échantillons WAV ; mesurer mémoire séparément."
+    },
+    {
+      "repo": "Neural-Art-mars-2026",
+      "title": "Composition générative exportable",
+      "proposal": "Associer paramètres, graine et résolution à une œuvre locale.",
+      "acceptance": "Vérifier reproductibilité sur même moteur et export image."
+    },
+    {
+      "repo": "Niko-3D-VIBES",
+      "title": "Stabilisation de mouvement mesurable",
+      "proposal": "Comparer filtres de poses sur trajectoires synthétiques et conserver le mode brut.",
+      "acceptance": "Mesurer jitter et latence sur séquences connues sans inférence médicale."
+    },
+    {
+      "repo": "niko-commande-live-tik-tok",
+      "title": "Conducteur de spectacle résilient",
+      "proposal": "Sauvegarder et restaurer l'état d'un conducteur local sans commande TikTok.",
+      "acceptance": "Tester interruption, reprise, setlist et horloge simulée."
+    },
+    {
+      "repo": "Niko-Earth-Street",
+      "title": "Exploration adaptative et traçable",
+      "proposal": "Réguler niveau de détail et cache en conservant provenance des décors.",
+      "acceptance": "Comparer temps de frame et navigation sur même trajet synthétique."
+    },
+    {
+      "repo": "niko-music-lab",
+      "title": "Bibliothèque de timbres EBM",
+      "proposal": "Créer des presets reproductibles avec paramètres et niveau de sortie.",
+      "acceptance": "Tester signaux, limites et réimport des presets."
+    },
+    {
+      "repo": "Niko-Ultravision",
+      "title": "Comparateur de restauration vidéo",
+      "proposal": "Afficher côte à côte source et résultat sur médias autorisés, sans inventer des détails vrais.",
+      "acceptance": "Comparer résolution, temps de traitement et artefacts sur corpus synthétique."
+    },
+    {
+      "repo": "Nikoassist",
+      "title": "Assistant local explicable",
+      "proposal": "Indiquer pour chaque action son fournisseur, coût éventuel et résultat réel.",
+      "acceptance": "Tester météo indisponible, calcul local et tâches sans clé."
+    },
+    {
+      "repo": "nikogroove",
+      "title": "Conservation de timbres historiques",
+      "proposal": "Extraire des différences musicales propres à la variante sans réécriture automatique.",
+      "acceptance": "Comparer patterns et signal sur les deux versions autorisées."
+    },
+    {
+      "repo": "Nikoju1977",
+      "title": "Portfolio de preuves vivantes",
+      "proposal": "Relier chaque cas d'usage à un commit et à un contrôle daté.",
+      "acceptance": "Vérifier couverture du catalogue et absence de données privées."
+    },
+    {
+      "repo": "oeil-hermes",
+      "title": "Graphe symbolique exportable",
+      "proposal": "Séparer paramètres personnels et visualisation symbolique partagée.",
+      "acceptance": "Tester export anonymisé et absence de données de naissance dans URL."
+    },
+    {
+      "repo": "OPENVITA-DT1",
+      "title": "Journal manuel sans décision clinique",
+      "proposal": "Isoler les heuristiques de doses et conserver une visualisation descriptive.",
+      "acceptance": "Tester suppression de toute suggestion thérapeutique sur données fictives."
+    },
+    {
+      "repo": "oracle-du-jardinier",
+      "title": "Journal météo et observations de terrain",
+      "proposal": "Distinguer données météo, observation déclarée et hypothèses.",
+      "acceptance": "Tester indisponibilité météo et absence de pH déduit d'une photo."
+    },
+    {
+      "repo": "presentation-medtronic",
+      "title": "Démonstrateur éditorial indépendant",
+      "proposal": "Compléter la maquette avec contenu fictif et attribution non affiliée.",
+      "acceptance": "Tester HTML/CSS, responsive et absence de prétention médicale."
+    },
+    {
+      "repo": "purescanai",
+      "title": "Banc de qualité d'image local",
+      "proposal": "Étudier cadrage et luminosité sur images synthétiques sans score cutané.",
+      "acceptance": "Tester images invalides et absence de transmission non autorisée."
+    },
+    {
+      "repo": "radar-de-niko",
+      "title": "Veille à provenance vérifiable",
+      "proposal": "Regrouper doublons et afficher date d'événement distincte de publication.",
+      "acceptance": "Tester stubs exclus, doublons et dates contradictoires."
+    },
+    {
+      "repo": "Rave-Generator-2",
+      "title": "Arrangement rave à variations contrôlées",
+      "proposal": "Générer des transitions et motifs paramétrés avec graine fixe.",
+      "acceptance": "Tester durée, WAV valide, réimport et variation entre graines."
+    },
+    {
+      "repo": "rf-metrolgy-pro",
+      "title": "Point d'entrée documentaire historique",
+      "proposal": "Maintenir une redirection explicite vers le projet RF de référence.",
+      "acceptance": "Vérifier lien et absence de revendication d'application autonome."
+    },
+    {
+      "repo": "RF-Metrology-Pro",
+      "title": "Campagnes de référence radio et réseau",
+      "proposal": "Séparer unités, données natives, mesures HTTP et incertitudes.",
+      "acceptance": "Comparer calculs synthétiques et distinguer tests matériels."
+    },
+    {
+      "repo": "Ron-",
+      "title": "Assistant à capacités explicites",
+      "proposal": "Décrire capacités disponibles, moteur et mode hors ligne dans chaque mission.",
+      "acceptance": "Tester moteur indisponible, absence de fausse exécution et limites réseau."
+    },
+    {
+      "repo": "Sage-companion",
+      "title": "Mémoire locale maîtrisée",
+      "proposal": "Proposer consultation, export et suppression de l'historique avec consentement.",
+      "acceptance": "Tester round-trip fictif et refus des permissions."
+    },
+    {
+      "repo": "SCAN-BIOMEDICAL",
+      "title": "Banc de repères faciaux synthétiques",
+      "proposal": "Vérifier géométrie des repères sans déduire fatigue ou pouls.",
+      "acceptance": "Tester repères connus, occlusion et arrêt caméra."
+    },
+    {
+      "repo": "Symbiosis",
+      "title": "Projection générative à paramètres scéniques",
+      "proposal": "Créer des scènes reproductibles et transitions pilotables avec budget de rendu.",
+      "acceptance": "Tester transitions, synchronisation audiovisuelle et performance mesurée."
+    },
+    {
+      "repo": "tarot-de-niko",
+      "title": "Narration symbolique et journal privé",
+      "proposal": "Séparer tirage aléatoire, écriture et coffre optionnel.",
+      "acceptance": "Vérifier 78 cartes, restauration fictive et absence de prédiction garantie."
+    },
+    {
+      "repo": "the-lovestronautes-machine",
+      "title": "Sessions multipistes reproductibles",
+      "proposal": "Associer arrangement, presets et exports à un manifeste de session.",
+      "acceptance": "Tester pistes, réimport, WAV et absence de décrochage mesurée séparément."
+    },
+    {
+      "repo": "Vision-IA",
+      "title": "Dossier de préproduction portable",
+      "proposal": "Relier découpage, scènes et ressources autorisées à un export local.",
+      "acceptance": "Tester restauration de dossier fictif et absence d'envoi automatique."
+    },
+    {
+      "repo": "Wan2GP",
+      "title": "Qualification de profils vidéo économes",
+      "proposal": "Documenter exigences et licence du moteur tiers sans réappropriation.",
+      "acceptance": "Comparer temps et mémoire si GPU disponible, sinon indiquer non testé."
+    },
+    {
+      "repo": "White-hat",
+      "title": "Régression de sécurité défensive",
+      "proposal": "Construire des fixtures bénignes de faux positifs et de contrôles d'accès.",
+      "acceptance": "Tester détection et non-détection attendues dans un périmètre autorisé."
+    }
+  ]
+}
