@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observeRevision,summarizePublicEvidence} from '../project-evidence.mjs';
+const repo='N8V',commit='a'.repeat(40),observedAt='2026-12-02T03:00:00Z';
+const run=(id=1,extra={})=>({id,workflow_id:1,run_attempt:1,name:'Static checks',head_sha:commit,head_branch:'main',event:'push',status:'completed',conclusion:'success',created_at:'2026-12-02T02:00:00Z',html_url:'https://github.com/Nikoju1977/N8V/actions/runs/'+id,repository:{full_name:'Nikoju1977/N8V'},...extra});
+const obs=(runs,expectedWorkflows=[])=>observeRevision(repo,commit,runs,{observedAt,expectedWorkflows});
+test('stale and PR runs cannot validate main',()=>{assert.equal(obs([run(1,{head_sha:'b'.repeat(40)}),run(2,{event:'pull_request'})]).ci.status,'unobserved');});
+test('success does not establish product quality or full check coverage',()=>{const r=obs([run()]);assert.equal(r.ci.status,'observed_success');assert.equal(r.ci.allRequiredChecksVerified,false);assert.equal(r.product.score,null);assert.equal(r.product.functionality,'unverified');assert.equal(r.sourceAuthenticatedByModule,false);});
+test('latest run per workflow and retry supersede older results',()=>{const r=obs([run(1,{conclusion:'failure'}),run(2),run(2,{run_attempt:2,conclusion:'cancelled'})]);assert.equal(r.ci.status,'attention');assert.equal(r.ci.workflows.length,1);assert.equal(r.ci.workflows[0].attempt,2);});
+test('pending, missing and skipped evidence remain distinct',()=>{assert.equal(obs([run(1,{status:'in_progress',conclusion:null})]).ci.status,'pending');assert.equal(obs([run()],[1,2]).ci.status,'incomplete');assert.equal(obs([run(1,{conclusion:'skipped'})]).ci.status,'incomplete');});
+test('reject private or foreign repository evidence and forged links',()=>{assert.throws(()=>observeRevision('synthetic-private-fixture',commit,[],{observedAt}));assert.throws(()=>obs([run(1,{repository:{full_name:'other/N8V'}})]));assert.throws(()=>obs([run(1,{html_url:'https://example.com'})]));});
+test('all public projects retained in summary, without unearned scores',()=>{const r=summarizePublicEvidence([obs([run()])]);assert.equal(r.publicInventory,57);assert.equal(r.observed,1);assert.equal(r.notObserved.length,56);assert(r.rows.every(x=>x.productScore===null));assert.throws(()=>summarizePublicEvidence([obs([]),obs([])]));});
