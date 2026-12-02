@@ -262,3 +262,26 @@ test('design transport puts the complete candidate before baseline files without
  }});
  assert.deepEqual(await request({role:'critic',prompt:'Review candidate',files:context}),artifact('review.json','{"accept":false,"issues":["Missing test"]}'));
 });
+
+test('deterministic missing criterion forces a single revision even when every reviewer accepts',async()=>{
+ let edits=0;
+ const r=await runPro({prompt:'Conception avec test clavier',files,designOnly:true,reviseDesign:true,validateDesign:doc=>doc.includes('clavier')?[]:['Test clavier obligatoire'],request:async({role,prompt})=>{
+ if(role==='developer'){edits++;if(edits===2)assert.match(prompt,/Test clavier obligatoire/);return artifact('design-proposal.md',edits===1?'Plan initial':'Plan révisé avec test clavier');}
+ return designReply(role);
+ }});
+ assert.equal(r.status,'review_required');assert.equal(edits,2);assert.equal(r.calls,17);assert.deepEqual(r.acceptanceChecks.map(x=>x.passed),[false,true]);assert.equal(r.revisionHistory.length,1);assert.deepEqual(r.revisionHistory[0].acceptanceIssues,['Test clavier obligatoire']);assert.equal(r.publicationAuthorized,false);
+});
+test('persistent missing criterion blocks the proposal despite unanimous acceptance',async()=>{
+ let edits=0;
+ const r=await runPro({prompt:'Conception avec test clavier',files,designOnly:true,reviseDesign:true,validateDesign:()=>['Test clavier obligatoire'],request:async({role})=>role==='developer'?artifact('design-proposal.md','Plan '+(++edits)):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.reason,'deterministic_acceptance_failed');assert.equal(r.proposal,null);assert.equal(edits,2);assert.deepEqual(r.acceptanceChecks.map(x=>x.passed),[false,false]);
+});
+test('deterministic correction never overrides a specialist veto',async()=>{
+ let edits=0;
+ const r=await runPro({prompt:'Conception avec test clavier',files,designOnly:true,reviseDesign:true,validateDesign:()=>['Test clavier obligatoire'],request:async({role})=>role==='developer'?artifact('design-proposal.md','Plan '+(++edits)):role==='security'?artifact('review.json','{"accept":false,"note":"Risk"}'):designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.equal(edits,1);assert.deepEqual(r.vetoes,['security']);
+});
+test('invalid acceptance checker result fails closed',async()=>{
+ const r=await runPro({prompt:'Conception',files,designOnly:true,reviseDesign:true,validateDesign:()=>true,request:async({role})=>designReply(role)});
+ assert.equal(r.status,'blocked');assert.equal(r.proposal,null);assert.match(r.reason,/Invalid deterministic acceptance result/);
+});
