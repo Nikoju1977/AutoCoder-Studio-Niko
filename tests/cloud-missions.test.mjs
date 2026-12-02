@@ -115,3 +115,9 @@ test('successful discovery retains original evidence and design report includes 
  const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
  assert.match(script,/designScout\(m\.query,\{codeMode\}\)/);assert.match(script,/scout-status\.json/);assert.match(script,/No unverified third-party code or assets/);
 });
+
+test('hosted CPU workflow defaults to sequential inference after measured parallel timeouts',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const workflow=await readFile(new URL('../.github/workflows/cloud-design.yml',import.meta.url),'utf8');
+ assert.match(workflow,/OLLAMA_NUM_PARALLEL=1/);assert.match(workflow,/NIKO_AGENT_PARALLELISM=1/);assert.doesNotMatch(workflow,/parallel=2/);
+});
