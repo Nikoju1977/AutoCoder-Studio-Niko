@@ -87,6 +87,16 @@ try{
   assert.ok(await mobilePage.locator('#code-editor').isVisible(),'Éditeur accessible sur mobile');
   const sizes=await mobilePage.evaluate(()=>({body:document.body.scrollWidth,viewport:innerWidth}));
   assert.ok(sizes.body<=sizes.viewport+1,'Débordement horizontal mobile: '+JSON.stringify(sizes));
+  assert.equal(await mobilePage.locator('#btn-generate').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(128, 228, 217)');
+  assert.ok(await mobilePage.locator('#btn-generate').evaluate(e=>e.getBoundingClientRect().height>=44));
+  await mobilePage.setViewportSize({width:320,height:740});
+  assert.ok(await mobilePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px editor overflow');
+  await mobilePage.goto(new URL('/code-mode-x.html',base).href,{waitUntil:'load'});
+  assert.ok(await mobilePage.locator('#hybrid-run').isVisible());
+  assert.ok(await mobilePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px Code Mode overflow');
+  assert.ok(await mobilePage.locator('#hybrid-run').evaluate(e=>e.getBoundingClientRect().height>=44));
+  await mobilePage.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await mobilePage.locator('#hybrid-run').evaluate(e=>getComputedStyle(e).animationName),'none');
   await mobile.close();
   console.log('OK Réactivité mobile à 390 pixels');
   console.log('PASS : AutoCoder E2E terminé');
