@@ -10,9 +10,13 @@
 
 **STUDIO NIKO DESIGN** · Build smart. Stay lightweight. Create without limits.
 
-> [Insérer ici un GIF de démonstration / Insert demo GIF here]
-
 **Pourquoi ce projet ?** Réduire le coût d'entrée du développement : éditer, générer des modèles déterministes, exécuter Python et contrôler un aperçu web sans installer un IDE lourd. Le mode distant enrichit cette base mais n'est pas nécessaire à l'édition locale.
+
+## Code Mode Pro — état du 2 décembre 2026
+
+- [Inventaire public](tests/public-fleet.json) : 57 dépôts, vérifiés dans la liste GitHub du compte. Les dépôts privés ne sont pas inclus. Inventaire ne signifie pas exécution ou correction automatique.
+- [Transport IA local](docs/local-zero-cost-agents.md) et [gouvernance des missions](docs/local-mission-governance.md) : adaptateurs sans abonnement obligatoire, utilisation en ligne de commande. Les modèles réels et leur coût matériel restent à vérifier.
+- [CI principale réussie](https://github.com/Nikoju1977/AutoCoder-Studio-Niko/actions/runs/46796043737) au commit `b095bcd`. Tests : `npm ci` puis `npm test`. Les résultats simulés ne prouvent pas la qualité du modèle réel.
 
 ## Vision & architecture
 
