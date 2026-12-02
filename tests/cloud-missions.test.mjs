@@ -97,3 +97,27 @@ test('rate-limited vehicle mission passes actual runPro intake and reaches all t
  }});
  assert.deepEqual(seen,roles);assert.equal(r.calls,12);assert.equal(r.status,'review_required');assert.equal(r.publicationAuthorized,false);assert.equal(r.testsExecuted,false);
 });
+
+import {designScout} from '../opensource-scout.mjs';
+test('optional repository search 403 or 429 never blocks read-only design or authorizes reuse',async()=>{
+ for(const status of [403,429]){
+  const search=async()=>{throw Error('GitHub search HTTP '+status);};
+  const r=await designScout('threejs car 3d',{search});
+  assert.equal(r.unavailable,true);assert.equal(r.incomplete,true);assert.deepEqual(r.candidates,[]);assert.equal(r.installationAuthorized,false);assert.equal(r.licenseCompatibilityVerified,false);
+  await assert.rejects(designScout('threejs car 3d',{search,codeMode:true}),/GitHub search HTTP/);
+ }
+ await assert.rejects(designScout('threejs car 3d',{search:async()=>{throw Error('Invalid result');}}),/Invalid result/);
+});
+test('successful discovery retains original evidence and design report includes explicit search limitations',async()=>{
+ const evidence={source:'GitHub public repository search',candidates:[{repository:'example/car'}],installationAuthorized:false};
+ assert.equal(await designScout('threejs car 3d',{search:async()=>evidence}),evidence);
+ const {readFile}=await import('node:fs/promises');
+ const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
+ assert.match(script,/designScout\(m\.query,\{codeMode\}\)/);assert.match(script,/scout-status\.json/);assert.match(script,/No unverified third-party code or assets/);
+});
+
+test('hosted CPU workflow defaults to sequential inference after measured parallel timeouts',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const workflow=await readFile(new URL('../.github/workflows/cloud-design.yml',import.meta.url),'utf8');
+ assert.match(workflow,/OLLAMA_NUM_PARALLEL=1/);assert.match(workflow,/NIKO_AGENT_PARALLELISM=1/);assert.doesNotMatch(workflow,/parallel=2/);
+});

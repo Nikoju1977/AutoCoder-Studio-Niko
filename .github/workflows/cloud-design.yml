@@ -90,16 +90,13 @@ jobs:
             find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
           fi
           echo "Cache validation seconds=$((SECONDS-start))"
-      - name: Choose bounded concurrency from runner resources
+      - name: Select validated CPU-safe inference policy
         shell: bash
         run: |
           set -euo pipefail
-          available=$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
-          parallel=1
-          if [ "$available" -ge 12000 ] && [ "$(nproc)" -ge 4 ]; then parallel=2; fi
-          echo "OLLAMA_NUM_PARALLEL=$parallel" >> "$GITHUB_ENV"
-          echo "NIKO_AGENT_PARALLELISM=$parallel" >> "$GITHUB_ENV"
-          echo "Selected parallelism=$parallel (available RAM ${available} MiB)"
+          echo "OLLAMA_NUM_PARALLEL=1" >> "$GITHUB_ENV"
+          echo "NIKO_AGENT_PARALLELISM=1" >> "$GITHUB_ENV"
+          echo "Sequential CPU policy: parallel engine remains available for controlled benchmarks"
       - name: Start local-only engine
         run: |
           ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
