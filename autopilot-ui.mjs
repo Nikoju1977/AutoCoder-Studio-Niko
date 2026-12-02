@@ -1,9 +1,9 @@
 import {innovateNative} from './innovator-native.mjs';
-import {catalog,runBatch,readCursor,CURSOR,MAX_REPOS,MAX_CALLS,approvedExport,requestAgnes} from './autopilot.mjs';
+import {catalog,runBatch,readCursor,CURSOR,MAX_REPOS,MAX_CALLS,approvedExport,requestAgnes,targetRow} from './autopilot.mjs';
 import {bridgeStatus,sendReview} from './review-bridge-client.mjs';
 const $=id=>document.getElementById(id);
 let authenticated=false,controller=null,entries=[],sessionBusy=false,bridgeReady=false,bridgeBusy=false,bridgeControls=[],receipts=new WeakMap();
-function state(){const busy=Boolean(controller)||sessionBusy||bridgeBusy;$('start').disabled=!authenticated||busy;$('innovation-start').disabled=!authenticated||busy||!$('innovation-consent').checked;$('innovation-consent').disabled=!authenticated||busy;$('stop').disabled=!controller;$('innovation-stop').disabled=!controller;$('login').disabled=authenticated||busy;$('logout').disabled=!authenticated||busy;$('token').disabled=authenticated||busy;$('reset').disabled=busy;$('bridge-refresh').disabled=!authenticated||busy;for(const sync of bridgeControls)sync();}
+function state(){const busy=Boolean(controller)||sessionBusy||bridgeBusy;$('start').disabled=!authenticated||busy;$('innovation-start').disabled=!authenticated||busy||!$('innovation-consent').checked;$('innovation-consent').disabled=!authenticated||busy;$('stop').disabled=!controller;$('innovation-stop').disabled=!controller;$('login').disabled=authenticated||busy;$('logout').disabled=!authenticated||busy;$('token').disabled=authenticated||busy;$('reset').disabled=busy;$('target-repo').disabled=busy;$('target-branch').disabled=busy;$('target-offset').disabled=busy;$('target-goal').disabled=busy;$('target-paths').disabled=busy;$('bridge-refresh').disabled=!authenticated||busy;for(const sync of bridgeControls)sync();}
 async function session(body){
  const r=await fetch('/api/session',{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
  if(!r.ok)throw Error('Session HTTP '+r.status);return r.json();
@@ -23,9 +23,15 @@ $('logout').onclick=async()=>{if(sessionBusy||controller||bridgeBusy)return;sess
 function render(){
  $('results').replaceChildren();bridgeControls=[];
  for(const entry of entries){
-  const el=document.createElement('section'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=entry.repo;p.textContent=entry.status+(entry.reason?' — '+entry.reason:'')+' · tests applicatifs non exécutés';el.append(h,p);
+  const el=document.createElement('section'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=entry.repo;p.textContent=entry.status+(entry.reason?' — '+entry.reason:'')+' · tests applicatifs non exécutés';el.append(h,p);if(entry.goal){const g=document.createElement('p');g.textContent='Objectif : '+entry.goal;el.append(g);}
+  if(entry.coverage){
+   const c=entry.coverage,info=document.createElement('p');
+   info.textContent='Branche : '+(entry.branch||'—')+' · '+c.eligible+' fichiers admissibles · '+(entry.files?.length||0)+' sélectionnés · '+c.oversized.length+' fichiers > 8 Ko · '+c.beyondInventory+' hors limite inventaire'+(c.partial?' · inventaire partiel':'')+(c.nextOffset===null?'':' · prochain décalage : '+c.nextOffset);
+   el.append(info);
+   if(c.oversized.length){const d=document.createElement('details'),s=document.createElement('summary'),pre=document.createElement('pre');s.textContent='Fichiers à modulariser (non transmis)';pre.textContent=c.oversized.map(f=>f.path+' — '+f.size+' octets').join('\n');d.append(s,pre);el.append(d);}
+  }
   if(entry.proposal){
-   const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Comparer '+entry.proposal.changes.length+' correction(s)';details.append(summary);
+   const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Comparer '+entry.proposal.changes.length+' modification(s)';details.append(summary);
    for(const c of entry.proposal.changes){const heading=document.createElement('h4'),pre=document.createElement('pre');heading.textContent=c.path;pre.textContent='AVANT\n'+(entry.original.find(x=>x.path===c.path)?.content||'')+'\n\nAPRÈS\n'+c.content;details.append(heading,pre);}
    const label=document.createElement('label'),check=document.createElement('input'),btn=document.createElement('button'),send=document.createElement('button'),report=document.createElement('p');
    label.className='consent';check.type='checkbox';label.append(check,document.createTextNode(' J’ai examiné la proposition et j’autorise son export ou son transfert privé pour revue. Aucune publication autorisée.'));
@@ -55,15 +61,18 @@ $('start').onclick=async()=>{
  controller=new AbortController();state();entries=[];receipts=new WeakMap();render();
  try{
   $('progress').textContent='Inventaire public GitHub…';
-  const rows=await catalog({signal:controller.signal});
-  let cursor='';try{cursor=readCursor(localStorage);}catch{}
-  $('inventory').textContent=rows.length+' dépôts publics admissibles · reprise après '+(cursor||'début');
-  const r=await runBatch({rows,cursor,signal:controller.signal,limit:MAX_REPOS,onProgress:({repo,stage,calls,cursor,entry})=>{
+  const target=$('target-repo').value.trim(),targetBranch=$('target-branch').value.trim(),offset=Number($('target-offset').value||0);
+  const goal=$('target-goal').value.trim(),paths=$('target-paths').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
+  if(!target&&(targetBranch||offset!==0||goal||paths.length))throw Error('Indiquer un dépôt pour une mission ciblée.');
+  const rows=target?[targetRow(target,targetBranch,offset,goal,paths)]:await catalog({signal:controller.signal});
+  let cursor='';if(!target)try{cursor=readCursor(localStorage);}catch{}
+  $('inventory').textContent=target?'Mission ciblée : '+rows[0].repo+' · '+(rows[0].branch||'branche par défaut')+' · décalage '+offset:rows.length+' dépôts publics admissibles · reprise après '+(cursor||'début');
+  const r=await runBatch({rows,cursor,signal:controller.signal,limit:target?1:MAX_REPOS,onProgress:({repo,stage,calls,cursor,entry})=>{
    $('progress').textContent=repo+' · '+stage+' · '+calls+'/'+MAX_CALLS+' appels maximum';
    if(entry){entries.push(entry);render();}
-   if(cursor)try{localStorage.setItem(CURSOR,cursor);}catch{}
+   if(!target&&cursor)try{localStorage.setItem(CURSOR,cursor);}catch{}
   }});
-  entries=r.results;render();$('progress').textContent=(r.complete?'Catalogue parcouru':'Lot terminé ou arrêté')+' · '+r.calls+' appels tentés · '+r.results.length+' dépôt(s). Aucun push. Reprendre pour le lot suivant.';
+  entries=r.results;render();$('progress').textContent=(target?'Mission ciblée terminée ou arrêtée':r.complete?'Catalogue parcouru':'Lot terminé ou arrêté')+' · '+r.calls+' appels tentés · '+r.results.length+' dépôt(s). Aucun push. Reprendre pour le lot suivant.';
  }catch(e){$('progress').textContent=String(e.message||e);}
  finally{controller=null;$('consent').checked=false;state();await refresh();}
 };

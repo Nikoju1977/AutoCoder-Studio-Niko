@@ -62,12 +62,18 @@ function validateRequest(body) {
   }
 
   const context = [];
+  const contextNames = new Set();
   for (const file of body.files) {
     if (!file || typeof file !== 'object' || typeof file.name !== 'string' ||
         typeof file.content !== 'string' || !FILENAME.test(file.name) ||
         file.content.length > MAX_CONTEXT_FILE_LENGTH) {
       return { error: 'Contexte fichier invalide.' };
     }
+    const normalizedName = file.name.toLowerCase();
+    if (contextNames.has(normalizedName)) {
+      return { error: 'Noms de fichiers de contexte en doublon.' };
+    }
+    contextNames.add(normalizedName);
     context.push({ name: file.name, content: file.content });
   }
   return { context };
