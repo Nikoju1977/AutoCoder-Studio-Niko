@@ -1,0 +1,75 @@
+name: Code Mode Pro — adaptive routing benchmark
+on:
+  push:
+    branches: ['perf/adaptive-model-routing-20261202']
+    paths: ['.github/workflows/adaptive-routing-proof.yml','adaptive-routing.mjs','scripts/adaptive-routing-proof.mjs','tests/adaptive-routing.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: adaptive-routing-benchmark
+  cancel-in-progress: false
+jobs:
+  inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_LOADED_MODELS: '1'
+      NIKO_OLLAMA_MODEL: qwen2.5-coder:1.5b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Ollama distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 2 --max-time 420 https://github.com/ollama/ollama/releases/download/v0.40.18/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          echo "b82649006cb5b54ed1237fa2d1a26a7f939a4fd03150033759acbff7ff315adf  $RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+      - name: Start local-only engine
+        run: |
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Download coding model
+        run: ollama pull "$NIKO_OLLAMA_MODEL"
+      - name: Download strong model
+        run: ollama pull qwen2.5-coder:7b
+      - name: Routing policy regression tests
+        run: node --test tests/adaptive-routing.test.mjs tests/agentic-pro.test.mjs
+      - name: Compare profiles on identical validated task
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p routing-evidence
+          failed=0
+          for profile in pro eco; do
+            NIKO_ROUTING_PROFILE="$profile" node scripts/adaptive-routing-proof.mjs | tee "routing-evidence/$profile.log" || failed=1
+          done
+          exit "$failed"
+      - name: Preserve benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-routing-benchmark
+          path: routing-evidence/
+          retention-days: 7
+      - name: Preserve server diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ollama-local-diagnostics
+          path: ${{ runner.temp }}/ollama.log
+          if-no-files-found: ignore
