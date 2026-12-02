@@ -1,6 +1,7 @@
 import {writeFile} from 'node:fs/promises';
 import {listPublicRepo,readPublicAuditBlob} from '../code-mode-x-github.mjs';
 import {prepareDeveloper,develop} from '../developer-runtime.mjs';
+import {createOpenCodeTransport} from '../opencode-transport.mjs';
 import {createHttpAgentTransport} from '../code-mode-x-team.mjs';
 try{
  const [repo,branch,provider,output,prompt,...args]=process.argv.slice(2);
@@ -11,11 +12,12 @@ try{
  const options={branch,fetchImpl,inventoryLimit:10000};
  const snapshot=await listPublicRepo(repo,options);if(snapshot.partial)throw Error('Incomplete tree');
  const files=[];for(const p of paths)files.push(await readPublicAuditBlob(snapshot,p,options));
- const spec={repo:snapshot.repo,branch:snapshot.branch,commit:snapshot.commit,provider,prompt,files};
+ const local=provider.startsWith('opencode/');
+ const spec={repo:snapshot.repo,branch:snapshot.branch,commit:snapshot.commit,provider:local?'opencode':provider,...(local?{model:provider.slice(9)}:{}),prompt,files};
  const plan=prepareDeveloper(spec);
  if(!approval){console.log(JSON.stringify({status:'approval_required',manifest:plan.manifest,before:plan.before,approvalDigest:plan.approvalDigest,notice:'Approval authorizes transfer of selected public source to configured AI provider. Calls may cost money.'},null,2));}
  else{
-  const result=await develop({spec,approval,request:createHttpAgentTransport({token:process.env.AUTOCODER_ACCESS_TOKEN})});
+  const result=await develop({spec,approval,request:local?createOpenCodeTransport({model:spec.model}):createHttpAgentTransport({token:process.env.AUTOCODER_ACCESS_TOKEN})});
   if(result.proposal)await writeFile(output,JSON.stringify(result.proposal,null,2)+'\n',{flag:'wx',mode:0o600});
   console.log(JSON.stringify({status:result.status,reports:result.reports,providerCalls:result.providerCalls,approvalDigest:result.approvalDigest,testsExecuted:false},null,2));
  }
