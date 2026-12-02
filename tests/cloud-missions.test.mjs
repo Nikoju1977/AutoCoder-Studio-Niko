@@ -46,3 +46,21 @@ test('design-only mission distinguishes future remediation from immediate source
  assert.match(script,/reviseDesign:!codeMode/);
  assert.match(script,/publicationAuthorized:false/);
 });
+
+import {designEvidence} from '../cloud-missions.mjs';
+test('rate limit permits an explicitly unverified design only, never code',async()=>{
+ const read=async()=>{throw Error('Evidence HTTP 403 (GitHub rate limit exhausted)');};
+ const r=await designEvidence('vehicles',{read});
+ assert.equal(r.unavailable,true);assert.deepEqual(r.runs,[]);assert.equal(r.publicationAuthorized,false);
+ await assert.rejects(designEvidence('vehicles',{read,codeMode:true}),/rate limit exhausted/);
+ await assert.rejects(designEvidence('vehicles',{read:async()=>{throw Error('Evidence HTTP 403 (access or upstream failure)');}}),/access or upstream failure/);
+ const verified=await designEvidence('vehicles',{read:async id=>({sourceCommit:SOURCE_SHA,runs:[{result:'failure'}]})});
+ assert.equal(verified.runs[0].result,'failure');assert.equal(verified.unavailable,undefined);
+});
+test('design degradation skips repository search and preserves release block',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const script=await readFile(new URL('../scripts/cloud-mission.mjs',import.meta.url),'utf8');
+ assert.match(script,/evidence\.unavailable\?\{query:m\.query/);
+ assert.match(script,/designEvidence\(id,\{codeMode\}\)/);
+ assert.match(script,/releaseEligible:false,evidenceUnavailable:/);
+});

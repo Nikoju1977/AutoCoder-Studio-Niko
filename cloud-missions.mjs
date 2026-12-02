@@ -52,3 +52,13 @@ export async function readMissionEvidence(id,{fetchImpl=globalThis.fetch}={}){
  };
  return {sourceCommit:SOURCE_SHA,runs,existingCoverage:existing[id],outstanding:outstanding[id],limitations:'Pinned baseline only. Inspect actual job conclusions; do not claim a green release. No tests executed on a proposed change, no license compatibility certification.',publicationAuthorized:false};
 }
+
+/** Rate-limit degradation is allowed only for read-only design, never code or release. */
+export async function designEvidence(id,{codeMode=false,read=readMissionEvidence}={}){
+ mission(id);
+ try{return await read(id);}
+ catch(e){
+  if(codeMode||!/^Evidence HTTP (?:403|429) \(GitHub rate limit exhausted\)$/.test(String(e?.message)))throw e;
+  return {sourceCommit:SOURCE_SHA,runs:[],unavailable:true,reason:'GitHub rate limit exhausted',limitations:'No baseline CI evidence retrieved. Do not infer success, failure, license compatibility or permission to modify or release.',publicationAuthorized:false};
+ }
+}
