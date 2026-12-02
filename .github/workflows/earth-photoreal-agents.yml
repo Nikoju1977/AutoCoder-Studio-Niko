@@ -1,0 +1,138 @@
+name: Earth Street photorealism agent missions
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-photoreal-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: atmosphere
+            file: skyModel.ts
+            task: "Improve physically plausible atmospheric horizon: below-horizon directions must not receive the solar halo, while above-horizon forward scattering remains. Normalize nonunit view vectors robustly (zero or invalid direction returns finite horizon fallback). Preserve bounded deterministic RGB and existing cloud behavior. Keep per-pixel cost low."
+          - role: character
+            file: characterDetail.ts
+            task: "Replace triangular eyelid blink with smooth asymmetric close and reopen using smoothstep: onset 2.76s, full closure 2.82–2.85s, open by 2.98s; preserve 3.695991s cycle, NaN handling and existing jacket geometry. No allocations per call."
+          - role: vegetation
+            file: landscapeDetail.ts
+            task: "Improve conifer silhouette: preserve root and 2.6m apex, maximum radius <=1, monotonically increasing height except existing bottom rim. Add decreasing upper branch tiers between 1.02 and 2.6 so the upper crown is not a long single cone. Use 14–20 profile points total; preserve seeded noise and canopy API."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=31597ab5579caa70598738276a376e50a98b9423
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          atmosphere)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {skySample} from './skyModel.ts';
+          const s={top:[.1,.3,.7],horizon:[.4,.5,.6],ground:[.12,.13,.09],sun:[1,.8,.55],sunDirection:[0,.1,-Math.sqrt(.99)],clouds:0,day:true};
+          const y=-.2,z=-Math.sqrt(.96);
+          assert.deepEqual(skySample(0,y,z,s),skySample(0,y,-z,s));
+          assert(skySample(0,.6,-.8,s).every((v,i)=>Math.abs(v-skySample(0,6,-8,s)[i])<1e-12));
+          assert(skySample(0,0,0,s).every(Number.isFinite));
+          assert(skySample(NaN,1,1,s).every(Number.isFinite));
+          assert(skySample(0,.1,-Math.sqrt(.99),s)[0]>skySample(0,.1,Math.sqrt(.99),s)[0]);
+          JS
+          ;;
+          character)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {blinkAmount,jacketSurface} from './characterDetail.ts';
+          assert.equal(blinkAmount(2.76),0);
+          assert(blinkAmount(2.7601)<.0001);
+          assert(blinkAmount(2.82)>.99);
+          assert(blinkAmount(2.85)>.99);
+          assert(blinkAmount(2.94)>0);
+          assert.equal(blinkAmount(2.98),0);
+          assert.equal(blinkAmount(NaN),0);
+          assert(Math.abs(blinkAmount(2.9)-blinkAmount(2.9+3.695991))<1e-8);
+          assert(jacketSurface().positions.every(Number.isFinite));
+          JS
+          ;;
+          vegetation)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {CONIFER_PROFILE,canopyRadius,seededNoise} from './landscapeDetail.ts';
+          const p=CONIFER_PROFILE;
+          assert.deepEqual(p[0],[0,0]);assert.deepEqual(p.at(-1),[0,2.6]);
+          assert(p.length>=14&&p.length<=20);
+          for(let i=1;i<p.length;i++){assert(p[i][1]>=p[i-1][1]);assert(p[i][0]>=0&&p[i][0]<=1);}
+          const upper=p.filter(([r,y])=>y>1.02&&y<2.6);
+          assert(upper.length>=4);
+          const peaks=upper.filter(([r,y],i)=>i>0&&i<upper.length-1&&r>upper[i-1][0]&&r>upper[i+1][0]);
+          assert(peaks.length>=1);
+          assert(canopyRadius(.1,.2,.3)>0);
+          assert.equal(seededNoise(3)(),seededNoise(3)());
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "PHOTOREAL_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photoreal-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

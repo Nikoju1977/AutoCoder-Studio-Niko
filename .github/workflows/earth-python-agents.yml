@@ -1,0 +1,130 @@
+name: Earth Street Python real agent regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-python-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: cache
+            file: cache.py
+            path: backend/lib/cache.py
+            task: "Fix TTL handling: None means no expiration, zero expires immediately, negative or nonfinite TTL must raise ValueError. Expiration checks and purge should include the exact expiration instant. Preserve normal SQLite API and persistence."
+          - role: reconstruction
+            file: reality.py
+            path: reality/reality.py
+            task: "Make read_points tolerate malformed COLMAP rows without crashing. Reject negative or nonfinite reprojection error, RGB outside 0-255 and nonpositive IDs. Keep valid points, existing error threshold and observation count. Do not invent geometry."
+    env:
+      MODULE: ${{ matrix.file }}
+      SOURCE_PATH: ${{ matrix.path }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=2e3ef48784ca17c9dea2f2c23d11039ce51bbd46
+          git -C "$ROOT/upstream" show "$SHA:$SOURCE_PATH" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          cache)
+          cat > "$ROOT/verify/regression.py" <<'PY'
+          import tempfile, pathlib, unittest
+          from unittest.mock import patch
+          import cache
+          with tempfile.TemporaryDirectory() as d:
+              cache.DB_PATH=pathlib.Path(d)/"cache.sqlite"
+              cache.init()
+              with patch.object(cache.time,"time",return_value=100):
+                  cache.put("x","forever",b"ok")
+                  cache.put("x","zero",b"bad",0)
+                  cache.put("x","one",b"ok",1)
+                  assert cache.get("x","forever")==b"ok"
+                  assert cache.get("x","zero") is None
+                  assert cache.get("x","one")==b"ok"
+                  for ttl in [-1,float("nan"),float("inf")]:
+                      try: cache.put("x","invalid",b"bad",ttl)
+                      except ValueError: pass
+                      else: raise AssertionError("invalid TTL accepted")
+              with patch.object(cache.time,"time",return_value=101):
+                  assert cache.get("x","one") is None
+                  assert cache.purge_expired()>=1
+              assert cache.get("x","forever")==b"ok"
+              cache._conn.close()
+          PY
+          ;;
+          reconstruction)
+          cat > "$ROOT/verify/regression.py" <<'PY'
+          import tempfile,pathlib
+          from reality import read_points
+          with tempfile.TemporaryDirectory() as d:
+              p=pathlib.Path(d)/"points3D.txt"
+              p.write_text("1 0 1 2 10 20 30 1.0 1 0 2 0\n2 0 1 2 10 20 30 -1 1 0 2 0\n3 0 1 2 999 20 30 1 1 0 2 0\n4 broken 1 2 10 20 30 1 1 0 2 0\n0 0 1 2 10 20 30 1 1 0 2 0\n5 0 1 2 10 20 30 nan 1 0 2 0\n6 1 2 3 255 0 30 2 1 0 2 0\n")
+              assert list(read_points(p))==[1,6]
+          PY
+          ;;
+          esac
+          if python3 "$ROOT/verify/regression.py" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -Eq 'AssertionError|ValueError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull python:3.12-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work python:3.12-slim python regression.py 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "PYTHON_REAL_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

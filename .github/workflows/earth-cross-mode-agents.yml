@@ -1,0 +1,146 @@
+name: Earth Street cross-mode real agent regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-cross-mode-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: vehicle
+            file: car.ts
+            task: "Prevent corrupt but finite car state from escaping physical speed, rpm, steering, shift and slip bounds, including dt=0. Clamp incoming values to legal ranges, retain normal dynamics, and bound extreme yaw safely without changing ordinary yaw."
+          - role: flight
+            file: carFlight.ts
+            task: "Invalid or zero elapsed time must not trigger landing or phase changes on otherwise valid flight state. Keep valid landing dynamics and invalid terrain behavior. Prevent finite extreme negative speed or speed above FLIGHT_MAX_MS from persisting on positive time steps."
+          - role: graphics
+            file: motion.ts
+            task: "Handle joystick inputs near Number.MAX_VALUE without losing their direction due to Math.hypot overflow. Preserve usual dead zone and radial normalization. Ensure renderBudget returns a strictly positive finite ratio even for finite extreme dimensions without exceeding normal pixel budgets."
+          - role: media
+            file: raveProtocol.ts
+            task: "bassEnergy must not sample a frequency bin when all available FFT bins fall outside 35–150 Hz. Validate integer FFT size, ensure true band overlap, preserve normal frequency range RMS-like average behavior. playbackOffset must stay finite for extreme finite clock values."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=fb69346264e58fe8be37e0690a0c13075ea94d73
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          vehicle)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {driveCar,V8,initialDrive} from './car.ts';
+          const s={x:1,z:2,yaw:0,speed:1,steer:0,...initialDrive};
+          const input={throttle:0,steer:0,brake:false,boost:false};
+          const r=driveCar({...s,speed:1e90,rpm:1e90,steer:1e90,shift:1e90,slip:1e90},input,0,()=>false);
+          assert(r.speed<=61.1&&r.speed>=-6);assert(r.rpm>=V8.idle&&r.rpm<=V8.redline);
+          assert(Math.abs(r.steer)<=1&&r.shift>=0&&r.shift<=.22&&r.slip>=0&&r.slip<=1);
+          assert.deepEqual(driveCar(s,input,0,()=>false),s);
+          const n=driveCar(s,{...input,throttle:1},.05,()=>false);assert(n.speed>1);
+          JS
+          ;;
+          flight)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {verticalFlight,FLIGHT_MAX_MS} from './carFlight.ts';
+          const s={phase:'landing' as const,y:100.05,vy:-.3,speed:0};
+          assert.deepEqual(verticalFlight(s,100,0,0,true),s);
+          assert.deepEqual(verticalFlight(s,100,NaN,0,true),s);
+          assert.equal(verticalFlight(s,100,.05,0,true),null);
+          const h={phase:'hover' as const,y:110,vy:0,speed:1e90};
+          assert(verticalFlight(h,100,.05,0,true)!.speed<=FLIGHT_MAX_MS);
+          assert(verticalFlight({...h,speed:-100},100,.05,0,true)!.speed>=0);
+          JS
+          ;;
+          graphics)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {stick,renderBudget} from './motion.ts';
+          const p=stick(Number.MAX_VALUE,Number.MAX_VALUE);
+          assert(p.x>.70&&p.y>.70&&Math.hypot(p.x,p.y)<=1.0000001);
+          assert.deepEqual(stick(.01,.01),{x:0,y:0});
+          const r=renderBudget(Number.MAX_VALUE,Number.MAX_VALUE,2,'auto',0,true);
+          assert(Number.isFinite(r.ratio)&&r.ratio>0);
+          const s=renderBudget(1920,1080,2,'auto',0,true);assert(1920*1080*s.ratio*s.ratio<=1600000.001);
+          JS
+          ;;
+          media)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {bassEnergy,playbackOffset} from './raveProtocol.ts';
+          assert.equal(bassEnergy(new Uint8Array(8).fill(255),48000,16),0);
+          assert.equal(bassEnergy(new Uint8Array(1024).fill(255),48000,2048.5),0);
+          assert.equal(bassEnergy(new Uint8Array(1024).fill(255),48000,2048),1);
+          assert.equal(playbackOffset(0,2000,10),2);
+          assert(Number.isFinite(playbackOffset(-Number.MAX_VALUE,Number.MAX_VALUE,10)));
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "EARTH_REAL_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: earth-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

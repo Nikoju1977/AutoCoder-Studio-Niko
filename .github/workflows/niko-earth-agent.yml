@@ -1,0 +1,104 @@
+name: Niko Earth Street real agent regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/niko-earth-agent.yml'
+      - 'scripts/agent-factory.mjs'
+permissions:
+  contents: read
+jobs:
+  radar-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned OpenCode CLI
+        run: |
+          npm install --global @opencode/cli@2.4.2
+          opencode --version
+      - name: Prepare exact published-source revision and independent test
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/earth-agent"
+          mkdir -p "$ROOT/source/frontend/src/viewer" "$ROOT/source/photoreal" "$ROOT/agent/frontend/src/viewer" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=ff2a0a46b55a93363d62992e9fcb47afdbff0a08
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/radarLogic.ts" > "$ROOT/source/frontend/src/viewer/radarLogic.ts"
+          git -C "$ROOT/upstream" show "$SHA:photoreal/test-radar.mts" > "$ROOT/source/photoreal/test-radar.mts"
+          cp "$ROOT/source/frontend/src/viewer/radarLogic.ts" "$ROOT/agent/frontend/src/viewer/radarLogic.ts"
+          printf '%s\n' "$SHA" > "$ROOT/evidence/source-commit.txt"
+          sha256sum "$ROOT/source/frontend/src/viewer/radarLogic.ts" > "$ROOT/evidence/source-sha256.txt"
+          cat > "$ROOT/source/photoreal/test-boundary.mts" <<'JS'
+          import test from 'node:test';
+          import assert from 'node:assert/strict';
+          import {emptyTrail,acceptFix} from '../frontend/src/viewer/radarLogic.ts';
+          const p={lat:0,lon:0,accuracy:8,time:1000};
+          test('reject implausible jump at exact 120 seconds',()=>{
+            const initial=acceptFix(emptyTrail(),p);
+            const next=acceptFix(initial,{...p,lat:1,time:121000});
+            assert.equal(next.distance,0);
+          });
+          test('retain plausible movement at exact 120 seconds',()=>{
+            const initial=acceptFix(emptyTrail(),p);
+            const next=acceptFix(initial,{...p,lat:0.001,time:121000});
+            assert.ok(next.distance>100&&next.distance<120);
+          });
+          test('long gap does not add route distance',()=>{
+            const initial=acceptFix(emptyTrail(),p);
+            assert.equal(acceptFix(initial,{...p,lat:1,time:122000}).distance,0);
+          });
+          JS
+          node --experimental-strip-types --test --test-reporter=tap "$ROOT/source/photoreal/test-radar.mts"
+          if node --experimental-strip-types --test --test-reporter=tap "$ROOT/source/photoreal/test-boundary.mts" > "$ROOT/evidence/before.log" 2>&1; then
+            cat "$ROOT/evidence/before.log"; echo "Baseline unexpectedly passes"; exit 1
+          fi
+          cat "$ROOT/evidence/before.log"
+          grep -q 'not ok 1 - reject implausible jump' "$ROOT/evidence/before.log"
+          grep -q '# fail 1' "$ROOT/evidence/before.log"
+          git -C "$ROOT/agent" init -q
+          git -C "$ROOT/agent" config user.name Fixture
+          git -C "$ROOT/agent" config user.email fixture@example.invalid
+          git -C "$ROOT/agent" add .
+          git -C "$ROOT/agent" commit -qm "Exact source excerpt $SHA"
+      - name: Run real free-model agent on public radar module only
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/earth-agent"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/agent" "$ROOT/result-$model" "Fix radarLogic.ts: a GPS jump faster than 65 meters per second at exactly 120 seconds must not count as distance. Preserve plausible movement at 120 seconds and long-gap handling. Modify only frontend/src/viewer/radarLogic.ts; no other changes."; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/agent-report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cat "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/agent"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = frontend/src/viewer/radarLogic.ts
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp frontend/src/viewer/radarLogic.ts "$ROOT/source/frontend/src/viewer/radarLogic.ts"
+      - name: Verify candidate with independent tests in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/earth-agent"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/source:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types --test --test-reporter=tap photoreal/test-radar.mts photoreal/test-boundary.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "NIKO_EARTH_AGENT_REGRESSION_PASSED"
+      - name: Save patch and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: niko-earth-agent-evidence
+          path: ${{ runner.temp }}/earth-agent/evidence
+          if-no-files-found: warn

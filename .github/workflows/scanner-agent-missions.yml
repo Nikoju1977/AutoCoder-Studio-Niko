@@ -1,0 +1,129 @@
+name: Scanner real multi-agent regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/scanner-agent-missions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: acquisition
+            file: acquisition.ts
+            task: "Harden trackedPose: reject nonorthogonal or reflected rotation bases and non-affine bottom row; allow real rigid camera poses. Reject fractional grid dimensions in cleanDepthGrid. Keep existing APIs and thresholds."
+          - role: fusion
+            file: depthCloud.ts
+            task: "Reject out-of-view UVs outside inclusive [0,1] in depthPoint. Improve DepthCloud running mean so later observations still contribute after the observation counter reaches 32; retain bounded count and voxel budget. Preserve existing behavior for valid projection."
+          - role: supervisor
+            file: acquisitionAuto.ts
+            task: "Never verify a fixed human scan before 280 degrees of orbit coverage. Reject negative elapsed, stableFor, sinceAudit, lastValidAge, orbitDegrees, invalid coverage outside [0,1], and negative counts. Keep valid capture and verification behavior."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=fa9aff8dd815039004cec2268db2425a5c750740
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          acquisition)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {trackedPose,cleanDepthGrid} from './acquisition.ts';
+          const p=[1,0,0,0,0,1,0,0,0,0,-1,-1,0,0,-.2,0];
+          const m=[1,0,0,0,0,1,0,0,0,0,1,0,0,1.65,0,1];
+          assert(trackedPose(p,m));
+          for(const [i,v] of [[5,0],[10,-1],[3,.1]]){const b=[...m];b[i]=v;if(i===5)b[4]=1;assert(!trackedPose(p,b));}
+          assert.throws(()=>cleanDepthGrid(Array(6).fill(2),2.5,2.4));
+          assert.equal(cleanDepthGrid(Array(6).fill(2),3,2).valid,6);
+          JS
+          ;;
+          fusion)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {depthPoint,DepthCloud} from './depthCloud.ts';
+          const p=[1,0,0,0,0,1,0,0,0,0,-1,-1,0,0,-.2,0],m=[1,0,0,0,0,1,0,0,0,0,1,0,0,1.65,0,1];
+          assert.deepEqual(depthPoint(.5,.5,2,p,m),[0,1.65,-2]);
+          assert.equal(depthPoint(-.01,.5,2,p,m),null);assert.equal(depthPoint(.5,1.01,2,p,m),null);
+          const c=new DepthCloud(.1,2);for(let i=0;i<32;i++)c.add([.01,1,-2]);for(let i=0;i<64;i++)c.add([.08,1,-2]);
+          assert.equal(c.size,1);assert(c.points()[0][0]>.05);
+          JS
+          ;;
+          supervisor)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {acquisitionAction} from './acquisitionAuto.ts';
+          const a={elapsed:30000,faces:1000,frames:20,views:6,coverage:1,stableFor:10000,fixed:true,saturated:false,sinceAudit:3000,lastValidAge:100,human:true,orbitDegrees:300};
+          assert.equal(acquisitionAction(a),'verify');
+          assert.equal(acquisitionAction({...a,orbitDegrees:100}),'capture');
+          for(const k of ['elapsed','stableFor','sinceAudit','lastValidAge','orbitDegrees'])assert.equal(acquisitionAction({...a,[k]:-1}),'capture');
+          assert.equal(acquisitionAction({...a,coverage:1.1,fixed:false}),'capture');
+          assert.equal(acquisitionAction({...a,human:false,orbitDegrees:0}),'verify');
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "SCANNER_REAL_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scanner-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

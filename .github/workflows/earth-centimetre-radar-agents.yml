@@ -1,0 +1,119 @@
+name: Earth Street centimetre radar agents
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-centimetre-radar-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: geodesy
+            file: radarLogic.ts
+            task: "Prevent distant or antipodal players appearing near the local radar due to tangent plane projection. In preciseVirtualRelative reject positions with spherical distance > 2000m before returning local ENU result. Preserve valid 1cm WGS84 calculations and heading. Only edit preciseVirtualRelative."
+          - role: rtk
+            file: radarLogic.ts
+            task: "Harden parseRtk and compareRtk: reject arrays, inherited required fields, fractional millisecond timestamps, nonfinite now. Validate both observations before comparison, use localMetric distance for 1000m range after broad spherical 1100m exclusion to avoid antipodal alias. Preserve declared uncertainty sum, fixed-only threshold, and valid historical records. Only edit parseRtk and compareRtk."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=d44299bdcd9a5e396cd6afb94b48f15df0b5dab5
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          geodesy)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {preciseVirtualRelative,localMetric} from './radarLogic.ts';
+          const a={lat:0,lon:0,heading:0},rad=180/Math.PI;
+          assert.throws(()=>preciseVirtualRelative(a,{lat:0,lon:180}));
+          assert.throws(()=>preciseVirtualRelative(a,{lat:0,lon:1}));
+          for(const d of [.01,.1,1,100,1000]){const p=preciseVirtualRelative(a,{lat:0,lon:d/6378137*rad});assert(Math.abs(p.distance-d)<.00001);assert(Math.abs(p.angle-Math.PI/2)<1e-8);}
+          const p=localMetric({lat:0,lon:179.99999995},{lat:0,lon:-179.99999995});assert(p.distance>.01&&p.distance<.012);
+          JS
+          ;;
+          rtk)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {parseRtk,compareRtk} from './radarLogic.ts';
+          const a={schema:'niko-rtk-v1',datum:'WGS84',solution:'fixed',lat:0,lon:0,horizontal95M:.005,timestamp:1000};
+          assert.throws(()=>parseRtk(Object.create(a),2000));
+          assert.throws(()=>parseRtk({...a,timestamp:1000.5},2000));
+          assert.throws(()=>parseRtk(a,NaN));
+          const p=parseRtk(a,2000),q=parseRtk({...a,lon:.01/6378137*180/Math.PI},2000);
+          const d=compareRtk(p,q);assert(Math.abs(d.distance-.01)<1e-6&&d.centimetricDeclared);
+          assert(!compareRtk(p,{...q,solution:'float'}).centimetricDeclared);
+          assert(!compareRtk(p,{...q,horizontal95M:.02}).centimetricDeclared);
+          assert.throws(()=>compareRtk(p,{...q,horizontal95M:-1}));
+          assert.throws(()=>compareRtk(p,{...q,lon:180}));
+          assert.throws(()=>compareRtk(p,{...q,lon:1000.5/6378137*180/Math.PI}));
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "CENTIMETRE_RADAR_AGENT_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: centimetre-radar-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

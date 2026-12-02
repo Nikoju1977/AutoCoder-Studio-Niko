@@ -1,0 +1,56 @@
+name: OpenCode live free-model smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agent-factory-live.yml'
+      - 'scripts/agent-factory.mjs'
+permissions:
+  contents: read
+jobs:
+  free-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned official CLI
+        run: |
+          npm install --global @opencode/cli@2.4.2
+          opencode --version
+      - name: Real model on a synthetic repository without secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(mktemp -d)"
+          mkdir "$ROOT/source"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" config user.name Fixture
+          git -C "$ROOT/source" config user.email fixture@example.invalid
+          printf 'module.exports=(a,b)=>a-b;\n' > "$ROOT/source/calc.cjs"
+          git -C "$ROOT/source" add calc.cjs
+          git -C "$ROOT/source" commit -qm baseline
+          if node -e 'require("node:assert/strict").equal(require(process.argv[1])(2,3),5)' "$ROOT/source/calc.cjs"; then
+            echo "Baseline unexpectedly passes"; exit 1
+          fi
+          echo "Baseline failure confirmed"
+          opencode run --help
+          chosen=""
+          for model in tidepool-alpha-free deepseek-v4.1-flash-free big-pickle; do
+            echo "Testing explicitly free model: $model"
+            if env -i PATH="$PATH" NIKO_SYNTHETIC_DIAGNOSTICS=1 NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "Fix calc.cjs so it adds two numbers. Change only calc.cjs. Do not modify tests or any configuration." opencode; then
+              chosen="$model"; break
+            fi
+          done
+          test -n "$chosen"
+          mv "$ROOT/result-$chosen" "$ROOT/result"
+          echo "Selected free model: $chosen"
+          git -C "$ROOT/source" apply --check "$ROOT/result/candidate.patch"
+          git -C "$ROOT/source" apply "$ROOT/result/candidate.patch"
+          test "$(git -C "$ROOT/source" diff --name-only)" = calc.cjs
+          test -z "$(git -C "$ROOT/source" ls-files --others --exclude-standard)"
+          node -e 'const a=require("node:assert/strict"), f=require(process.argv[1]); for(const [x,y] of [[2,3],[-5,4],[0,9],[7,-2]]) a.equal(f(x,y),x+y);' "$ROOT/source/calc.cjs"
+          echo "LIVE_OPENCODE_REGRESSION_PASSED"

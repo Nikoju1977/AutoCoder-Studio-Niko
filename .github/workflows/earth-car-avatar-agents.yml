@@ -1,0 +1,126 @@
+name: Earth Street car avatar realism agents
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-car-avatar-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: repair
+            file: carDamage.ts
+            task: "Add repairDamage(d:Damage):Damage which restores mechanical and visual damage, cooldown, shock and last impact indicators; reset count to zero, return a fresh object, no mutation. Also make health and driveFactor return finite bounded values for invalid numeric engine/front/rear damage; invalid engine must not permit full power. Preserve existing behavior including health for severe impacts."
+          - role: locomotion
+            file: avatarProfile.ts
+            task: "Harden smoothGait against nonfinite or corrupt state and negative phase; retain natural damped idle/walk/run transitions, phase continuous modulo 2pi, nonzero gait only for motion, state bounded speed 0–10 and gait/run 0–1. Preserve exact existing normal gait response."
+          - role: architecture
+            file: houseStyle.ts
+            task: "Add selectHouseStyle(seed:number,area:number,height:number) returning a HOUSE_STYLES entry. Small low houses (<40 m2, height<=5) use farm or stone; taller >=10m or area>=220 use white, cream, modern or granite; otherwise use full style set. Handle nonfinite/invalid area or height by houseStyle(seed). Deterministic bounded selection. Keep existing exports and no dependencies."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=45d756c84d09ea8070e43a604a72f898019aa790
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          repair)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import * as d from './carDamage.ts';
+          const damaged=d.impact(d.newDamage(),60,'decor');
+          assert(damaged.engine>0&&d.health(damaged)<100);
+          assert.equal(typeof d.repairDamage,'function');
+          const r=d.repairDamage(damaged);
+          assert.deepEqual(r,d.newDamage());assert.notEqual(r,damaged);assert(damaged.engine>0);assert.equal(d.driveFactor(r),1);
+          assert(Number.isFinite(d.health({...damaged,front:NaN})));
+          assert.equal(d.driveFactor({...damaged,engine:NaN}),0);
+          JS
+          ;;
+          locomotion)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {smoothGait} from './avatarProfile.ts';
+          for(const s of [{speed:NaN,phase:Infinity,gait:NaN,run:2},{speed:-3,phase:-15,gait:-8,run:8}]){
+           const a=smoothGait(s,1.5,.05);assert(Object.values(a).every(Number.isFinite));assert(a.speed>=0&&a.speed<=10&&a.gait>=0&&a.gait<=1&&a.run>=0&&a.run<=1&&a.phase>=0&&a.phase<Math.PI*2);
+          }
+          let s={speed:0,phase:0,gait:0,run:0};for(let i=0;i<120;i++)s=smoothGait(s,4,1/60);assert(s.run>.9&&s.gait>.9);for(let i=0;i<180;i++)s=smoothGait(s,0,1/60);assert(s.speed<.01&&s.gait<.01&&s.run<.01);
+          JS
+          ;;
+          architecture)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import * as m from './houseStyle.ts';
+          assert.equal(typeof m.selectHouseStyle,'function');
+          for(let i=0;i<100;i++){const s=i/100;assert(['farm','stone'].includes(m.selectHouseStyle(s,25,4).name));assert(['white','cream','modern','granite'].includes(m.selectHouseStyle(s,250,6).name));assert(['white','cream','modern','granite'].includes(m.selectHouseStyle(s,80,11).name));assert(m.HOUSE_STYLES.includes(m.selectHouseStyle(s,80,7)));assert.equal(m.selectHouseStyle(s,NaN,8),m.houseStyle(s));}
+          assert(new Set(Array.from({length:100},(_,i)=>m.selectHouseStyle(i/100,80,7).name)).size===6);
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "REALISM_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realism-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7

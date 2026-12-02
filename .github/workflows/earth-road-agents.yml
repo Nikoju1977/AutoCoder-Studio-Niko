@@ -1,0 +1,135 @@
+name: Earth Street road and navigation agent missions
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/earth-road-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - role: navigation
+            file: worldRoute.ts
+            task: "Ensure caller cancellation wins even after response JSON decoding, never return an obsolete route if caller signal or per-provider timeout is aborted. Retain fallback on noncaller provider failures. Reject zero distance for distinct geometry? No: preserve all existing route parser contracts. Modify only fetch cancellation."
+          - role: traffic
+            file: trafficLogic.ts
+            task: "Prevent lateral creep when the dynamic movement cap is zero, preserving coordinates and edge progress. dt zero is a no-op on valid actor. Normalize fractional or nonfinite seed in nextEdge to a safe deterministic integer. Preserve driving lane geometry and hard obstacle safety."
+          - role: gps
+            file: radarLogic.ts
+            task: "Separate most recent accepted GPS time from distance anchor so repeated stationary fixes do not age out speed plausibility or bypass five-second cadence. Preserve small cumulative motion relative to anchor, long genuine gap behavior, privacy and backward compatibility with existing Trail records. Reject impossible speed using recent accepted fix."
+    env:
+      MODULE: ${{ matrix.file }}
+      TASK: ${{ matrix.task }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @opencode/cli@2.4.2
+      - name: Prepare exact public module and independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          mkdir -p "$ROOT/source" "$ROOT/verify" "$ROOT/evidence"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Nikoju1977/Niko-Earth-Street.git "$ROOT/upstream"
+          SHA=ffc9977c25156c645414343e273c41d8eadb06f4
+          git -C "$ROOT/upstream" show "$SHA:frontend/src/viewer/$MODULE" > "$ROOT/source/$MODULE"
+          cp "$ROOT/source/$MODULE" "$ROOT/verify/$MODULE"
+          echo "$SHA" > "$ROOT/evidence/source-commit.txt"
+          case "$ROLE" in
+          navigation)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {fetchWorldRoute,parseRoute} from './worldRoute.ts';
+          const a={lat:47,lon:-1},b={lat:47.01,lon:-1};
+          const payload={code:'Ok',routes:[{geometry:{type:'LineString',coordinates:[[-1,47],[-1,47.01]]},distance:1112,duration:90}]};
+          const c=new AbortController();let calls=0;
+          globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>{c.abort();return payload;}} as Response;};
+          await assert.rejects(fetchWorldRoute(a,b,c.signal),{name:'AbortError'});assert.equal(calls,1);
+          calls=0;globalThis.fetch=async()=>{calls++;if(calls===1)throw Error('offline');return {ok:true,json:async()=>payload} as Response;};
+          assert.deepEqual(await fetchWorldRoute(a,b,new AbortController().signal),parseRoute(payload));assert.equal(calls,2);
+          JS
+          ;;
+          traffic)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {makeGraph,pose,stepAgent,nextEdge} from './trafficLogic.ts';
+          const g=makeGraph([new Float32Array([0,0,0,-40,6,3,10,0,-40,30,-40,6,3,10,0,-40,-30,-40,6,3,10])]);
+          const e=[...g.edges.values()][0],a={edge:e.id,t:20,speed:5,kind:'car' as const,...pose(e,20,'car'),seed:0};
+          const off={...a,x:a.x+.6};
+          assert.deepEqual(stepAgent(g,off,.05,0,()=>true),{...off,speed:0});
+          assert.deepEqual(stepAgent(g,a,0,10,()=>true),a);
+          assert(nextEdge(g,e,'car',.5));assert(nextEdge(g,e,'car',NaN));
+          assert(stepAgent(g,a,.05,10,()=>true).t>a.t);
+          JS
+          ;;
+          gps)
+          cat > "$ROOT/verify/regression.mts" <<'JS'
+          import assert from 'node:assert/strict';
+          import {emptyTrail,acceptFix} from './radarLogic.ts';
+          const p={lat:47.55,lon:-1.4,accuracy:8,time:1000};
+          let t=acceptFix(emptyTrail(),p);
+          for(let n=1;n<=30;n++)t=acceptFix(t,{...p,time:1000+n*5000});
+          assert.equal(t.distance,0);assert.equal(t.fixes,31);
+          assert.equal(acceptFix(t,{...p,time:152000}),t);
+          assert.equal(acceptFix(t,{...p,lat:48,time:156000}),t);
+          const m=acceptFix(t,{...p,lat:p.lat+.0003,time:156000});
+          assert(m.distance>25&&m.distance<40);
+          assert.equal(acceptFix(m,{...p,lat:48,time:400000}).distance,m.distance);
+          JS
+          ;;
+          esac
+          if node --experimental-strip-types "$ROOT/verify/regression.mts" > "$ROOT/evidence/before.log" 2>&1; then echo 'Baseline unexpectedly passes'; exit 1; fi
+          grep -q 'AssertionError' "$ROOT/evidence/before.log"
+          cat "$ROOT/evidence/before.log"
+          git -C "$ROOT/source" init -q
+          git -C "$ROOT/source" add .
+          git -C "$ROOT/source" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
+      - name: Real OpenCode mission on isolated single-file repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          for model in deepseek-v4.1-flash-free big-pickle; do
+            if env -i PATH="$PATH" NIKO_DISPOSABLE_RUNNER=1 NIKO_OPENCODE_MODEL="opencode/$model" node scripts/agent-factory.mjs "$ROOT/source" "$ROOT/result-$model" "$TASK Change only $MODULE. Do not write tests." opencode; then
+              cp "$ROOT/result-$model/candidate.patch" "$ROOT/evidence/candidate.patch"
+              cp "$ROOT/result-$model/report.json" "$ROOT/evidence/report.json"
+              echo "$model" > "$ROOT/evidence/model.txt"
+              break
+            fi
+          done
+          test -s "$ROOT/evidence/candidate.patch"
+          cd "$ROOT/source"
+          test "$(git apply --numstat "$ROOT/evidence/candidate.patch" | cut -f3)" = "$MODULE"
+          git apply --check "$ROOT/evidence/candidate.patch"
+          git apply "$ROOT/evidence/candidate.patch"
+          test "$(git diff --name-only)" = "$MODULE"
+          test -z "$(git diff --summary)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          cp "$MODULE" "$ROOT/verify/$MODULE"
+          cat "$ROOT/evidence/candidate.patch"
+      - name: Independently verify candidate in network-isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/mission"
+          docker pull node:24-bookworm-slim
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --user 65534:65534 -v "$ROOT/verify:/work:ro" -w /work node:24-bookworm-slim node --experimental-strip-types regression.mts 2>&1 | tee "$ROOT/evidence/after.log"
+          echo "ROAD_AGENT_REGRESSION_PASSED $ROLE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: road-agent-${{ matrix.role }}
+          path: ${{ runner.temp }}/mission/evidence
+          retention-days: 7
