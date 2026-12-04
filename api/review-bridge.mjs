@@ -19,7 +19,7 @@ export function makeHandler({env=process.env,fetchImpl=globalThis.fetch}={}){
    // Exact known credential guard, in addition to the generic secret filters.
    const candidates=data?.proposal?.changes;
    if(Array.isArray(candidates)){
-    const secrets=[env.AUTOCODER_ACCESS_TOKEN,env.AGNES_API_KEY,env.MISTRAL_API_KEY,env.OPENAI_API_KEY,env.AUTOPILOT_REVIEW_TOKEN].filter(x=>typeof x==='string'&&x.length>=12);
+    const secrets=[env.AUTOCODER_ACCESS_TOKEN,env.AGNES_API_KEY,env.MISTRAL_API_KEY,env.OPENAI_API_KEY,env.OPENROUTER_API_KEY,env.GROQ_API_KEY,env.GEMINI_API_KEY,env.AUTOPILOT_REVIEW_TOKEN].filter(x=>typeof x==='string'&&x.length>=12);
     if(candidates.some(c=>typeof c?.content==='string'&&secrets.some(x=>c.content.includes(x))))return res.status(422).json({error:'Secret potentiel détecté : transfert refusé.'});
    }
    const result=await bridge.submit(data);

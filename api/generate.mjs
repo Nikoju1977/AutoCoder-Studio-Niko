@@ -2,7 +2,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { verified, sameOrigin } from '../server-session.mjs';
 import { webStandardsForPrompt } from './web-standards.mjs';
-import { availableProviders, selectProvider, knownProvider, knownRole, providerBody, extractText } from './providers.mjs';
+import { availableProviders, selectProvider, knownProvider, knownRole, providerBody, extractText, zeroCost } from './providers.mjs';
 
 const MAX_REQUEST_BYTES = 80_000;
 const MAX_PROMPT_LENGTH = 4_000;
@@ -143,7 +143,9 @@ export default async function handler(req, res) {
       (parsedBody.role !== undefined && !knownRole(parsedBody.role))) {
     return asJson(res, 400, { error: 'Fournisseur ou rôle invalide.' });
   }
-  const config = selectProvider(sessionOK ? {...parsedBody, provider:'agnes'} : parsedBody);
+  const strict = zeroCost();
+  // In strict mode browser sessions cannot force a legacy provider.
+  const config = selectProvider(sessionOK ? (strict ? {...parsedBody, provider:undefined} : {...parsedBody, provider:'agnes'}) : parsedBody);
   if (!config) return asJson(res, 503, { error: 'Fournisseur IA non configuré.' });
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -165,20 +167,32 @@ export default async function handler(req, res) {
     const input = JSON.stringify({ demande: parsedBody.prompt, projetExistant: validation.context });
     const outputBudget=Number(process.env.AUTOCODER_MAX_OUTPUT_TOKENS||12000);
     if(!Number.isInteger(outputBudget)||outputBudget<256||outputBudget>12000)return asJson(res,503,{error:'Budget serveur invalide.'});
-    const upstream = await fetch(config.url, {
+    const requestProvider = candidate => fetch(candidate.url, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${candidate.key}`, 'Content-Type': 'application/json' },
       signal: controller.signal,
       redirect: 'error',
-      body: JSON.stringify(providerBody(config,instructions,input,schema,sessionOK ? Math.min(outputBudget,4096) : outputBudget,artifact?.name ?? (role === "developer" ? validation.context[0]?.name : undefined))),
+      body: JSON.stringify(providerBody(candidate,instructions,input,schema,sessionOK ? Math.min(outputBudget,4096) : outputBudget,artifact?.name ?? (role === "developer" ? validation.context[0]?.name : undefined))),
     });
 
+    let used = config;
+    let upstream = await requestProvider(used);
+    // Only automatic strict routing may fail over, and only on quota or service unavailability.
+    if (strict && (sessionOK || !parsedBody.provider) && [429,502,503,504].includes(upstream.status)) {
+      for (const name of availableProviders().filter(name => name !== used.name)) {
+        if(controller.signal.aborted)break;
+        await upstream.body?.cancel().catch(()=>{});
+        used = selectProvider({provider:name});
+        upstream = await requestProvider(used);
+        if(![429,502,503,504].includes(upstream.status))break;
+      }
+    }
     if (!upstream.ok) {
       return asJson(res, 502, { error: `Le service de génération IA a refusé la demande (${upstream.status}).` });
     }
 
     const response = await upstream.json();
-    const plain = extractText(config,response);
+    const plain = extractText(used,response);
 
     if (!plain) {
       return asJson(res, 502, { error: 'Le modèle n’a pas renvoyé de code exploitable.' });
@@ -192,7 +206,7 @@ export default async function handler(req, res) {
     }
 
     const result = validateResponse(payload);
-    if (!result || (artifact && (result.files.length !== 1 || result.files[0].name !== artifact.name)) || [process.env.OPENAI_API_KEY,process.env.MISTRAL_API_KEY,process.env.AGNES_API_KEY,expected].some(key=>key?.trim() && JSON.stringify(result).includes(key.trim()))) {
+    if (!result || (artifact && (result.files.length !== 1 || result.files[0].name !== artifact.name)) || [process.env.OPENAI_API_KEY,process.env.MISTRAL_API_KEY,process.env.AGNES_API_KEY,process.env.OPENROUTER_API_KEY,process.env.GROQ_API_KEY,process.env.GEMINI_API_KEY,expected].some(key=>key?.trim() && JSON.stringify(result).includes(key.trim()))) {
       return asJson(res, 502, { error: 'Le modèle a retourné un projet invalide.' });
     }
 

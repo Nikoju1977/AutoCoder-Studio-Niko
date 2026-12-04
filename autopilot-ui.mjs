@@ -56,7 +56,7 @@ function render(){
 }
 $('start').onclick=async()=>{
  if(!authenticated||controller||sessionBusy||bridgeBusy)return;
- if(!$('consent').checked){$('progress').textContent='Autorise les appels Agnes avant le lancement.';return;}
+ if(!$('consent').checked){$('progress').textContent='Autorise les demandes IA et les fournisseurs de secours avant le lancement.';return;}
  if(entries.some(x=>x.proposal&&!receipts.has(x))&&!confirm('Des propositions ne sont pas transmises. Le prochain lot efface leur affichage. Continuer ?'))return;
  controller=new AbortController();state();entries=[];receipts=new WeakMap();render();
  try{
@@ -84,7 +84,7 @@ $('innovation-start').onclick=async()=>{
  $('innovation-status').textContent='Lecture des trois fichiers publics à la révision fixée…';
  try{
   const result=await innovateNative({approved:true,signal,request:async args=>{
-   $('innovation-status').textContent='Agent Innovateur Agnes · un appel maximum…';
+   $('innovation-status').textContent='Agent Innovateur IA · une demande maximum…';
    return requestAgnes(args);
   }});
   if(signal.aborted)return;
