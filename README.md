@@ -103,6 +103,8 @@ La première exécution Python télécharge Pyodide depuis `cdn.jsdelivr.net`. S
 
 ## Déploiement Vercel et mode IA facultatif
 
+**Mode IA gratuit strict :** voir [configuration Zero Cost](docs/ZERO_COST_AI.md). Activer AUTOCODER_ZERO_COST=1 après configuration de la clé gratuite. Les paramètres historiques ci-dessous ne sont pas requis en mode strict.
+
 La route `GET /api/status` indique uniquement si les variables nécessaires sont configurées ; elle ne retourne jamais leur contenu. La fenêtre Réglages l’utilise pour afficher clairement lorsque le mode IA est indisponible. Sans clé API valide, la génération IA reste désactivée tandis que la génération locale fonctionne.
 
 1. Déployer **le dossier complet** comme projet Vercel (pas uniquement `index.html`). Les pages statiques seront servies normalement et `api/generate.mjs` en fonction Node.
