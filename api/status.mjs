@@ -1,5 +1,5 @@
 /** Indique uniquement si le serveur IA possède les paramètres requis, sans secret. */
-import { availableProviders } from './providers.mjs';
+import { availableProviders, zeroCost } from './providers.mjs';
 const MIN_TOKEN_LENGTH = 32;
 
 export default function handler(req, res) {
@@ -16,5 +16,5 @@ export default function handler(req, res) {
     (process.env.AUTOCODER_ACCESS_TOKEN || '').length >= MIN_TOKEN_LENGTH,
   );
 
-  return res.status(200).json({ configured, mode: configured ? 'server-ready' : 'local-only', providers: configured ? availableProviders() : [] });
+  return res.status(200).json({ configured, mode: configured ? 'server-ready' : 'local-only', providers: configured ? availableProviders() : [], zeroCost: zeroCost() });
 }
