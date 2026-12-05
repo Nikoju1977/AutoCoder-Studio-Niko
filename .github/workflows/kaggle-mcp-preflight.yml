@@ -1,0 +1,43 @@
+name: Kaggle MCP - GPU preflight
+on:
+  workflow_dispatch:
+    inputs:
+      owner:
+        description: 'Identifiant Kaggle (pas une adresse e-mail)'
+        required: true
+        type: string
+      confirm_free_quota:
+        description: 'Je confirme avoir un quota GPU Kaggle gratuit disponible'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-omega-preflight
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_free_quota == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate local MCP client
+        run: node --test tests/kaggle-mcp.test.mjs
+      - name: Submit private synthetic GPU test
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_OWNER: ${{ inputs.owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$KAGGLE_API_TOKEN" ]]; then
+            echo "::error::Configurer le secret KAGGLE_API_TOKEN dans GitHub Actions."
+            exit 1
+          fi
+          node scripts/kaggle-mcp.mjs preflight "$KAGGLE_OWNER" --confirm-free-quota > "$RUNNER_TEMP/kaggle-preflight.json"
+          rm -f "$RUNNER_TEMP/kaggle-preflight.json"
+          echo "Soumission MCP reçue. Vérifier la session privée dans Kaggle; exécution non confirmée."
