@@ -11,7 +11,7 @@ const score=(a,b)=>[...a].filter(w=>b.has(w)).length;
 async function boundedJSON(response){
  if(!response.ok||!response.body)throw Error('PMC upstream HTTP '+response.status);
  const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw='';
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2000000){await reader.cancel();throw Error('PMC response limit');}raw+=decoder.decode(value,{stream:true});}return JSON.parse(raw+decoder.decode());}
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2000000){await reader.cancel();throw Error('PMC response limit');}raw+=decoder.decode(value,{stream:true});}try{return JSON.parse(raw+decoder.decode());}catch{throw Error('PMC returned non-JSON content; document may be unavailable');}}
  finally{reader.releaseLock();}
 }
 export async function readOpenArticle(pmcid,query,{fetchImpl=globalThis.fetch,signal,timeoutMs=8000}={}){
@@ -44,6 +44,6 @@ export async function readOpenArticle(pmcid,query,{fetchImpl=globalThis.fetch,si
    }
   }
   ranked.sort((a,b)=>b.matches-a.matches||a.offset-b.offset||a.chunkIndex-b.chunkIndex);
-  return {kind:'open-article-excerpts',pmcid:id,source:'ncbi-bioc',url:'https://pmc.ncbi.nlm.nih.gov/articles/'+id+'/',license:licenseValues[0],licenseStatus:'provider-declared; verify attribution and third-party rights',title:text(front?.text,400),passages:ranked.slice(0,6),ranking:'lexical-overlap',fullTextRead:true,coverage:'selected text passages only; not figures, equations or tables',persistent:false};
+  return {kind:'open-article-excerpts',pmcid:id,source:'ncbi-bioc',url:'https://pmc.ncbi.nlm.nih.gov/articles/'+id+'/',license:licenseValues[0],licenseStatus:'provider-declared; verify attribution and third-party rights',title:text(front?.text,400),attribution:Object.fromEntries(Object.entries(front?.infons||{}).filter(([k,v])=>/^(author|authors|copyright|journal|doi|year|license)([_-].*)?$/i.test(k)&&typeof v==='string').slice(0,40).map(([k,v])=>[k,text(v,500)])),passages:ranked.slice(0,6),ranking:'lexical-overlap',fullTextRead:true,coverage:'selected text passages only; not figures, equations or tables',persistent:false};
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
 }
