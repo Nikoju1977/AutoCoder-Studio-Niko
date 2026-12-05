@@ -6,7 +6,7 @@ const VERSION='2025-03-26';
 const MAX=4*1024*1024;
 const slugPattern=/^[a-z0-9][a-z0-9-]{0,62}$/;
 export function preflightRequest(owner, suffix){
- if(!slugPattern.test(owner)||!/^[a-f0-9]{12}$/.test(suffix))throw Error('Identifiant Kaggle invalide');
+ if(typeof owner!=='string'||!slugPattern.test(owner)||typeof suffix!=='string'||!/^[a-f0-9]{12}$/.test(suffix))throw Error('Identifiant Kaggle invalide');
  return {slug:owner+'/omega-gpu-preflight-'+suffix,new_title:'OMEGA GPU Preflight '+suffix,text:"import torch, shutil\nassert torch.cuda.is_available(), 'CUDA unavailable'\nprint('GPU:', torch.cuda.get_device_name(0))\nprint('GPU count:', torch.cuda.device_count())\nprint('Free disk GiB:', round(shutil.disk_usage('/kaggle/working').free/2**30, 2))\nx=torch.arange(10,device='cuda'); assert int(x.sum())==45\nprint('OMEGA GPU PREFLIGHT PASS')\n",language:'python',kernel_type:'script',is_private:true,enable_gpu:true,enable_tpu:false,enable_internet:false,dataset_data_sources:[],kernel_data_sources:[],competition_data_sources:[],model_data_sources:[]};
 }
 function camel(s){return s.replace(/_([a-z])/g,(_,x)=>x.toUpperCase());}
@@ -57,7 +57,7 @@ export function createClient({token='',fetchImpl=globalThis.fetch}={}){
  async function init(){if(ready)return;const r=await rpc('initialize',{protocolVersion:VERSION,capabilities:{},clientInfo:{name:'studio-niko-kaggle',version:'0.1.0'}});if(!['2025-03-26','2025-06-18','2025-11-25'].includes(r.protocolVersion))throw Error('Version MCP non prise en charge');version=r.protocolVersion;await rpc('notifications/initialized',{},true);ready=true;}
  async function list(){await init();let cursor,tools=[];const seen=new Set();for(let i=0;i<20;i++){const r=await rpc('tools/list',cursor?{cursor}:{});if(!Array.isArray(r.tools))throw Error('Catalogue invalide');tools.push(...r.tools);cursor=r.nextCursor;if(!cursor)return tools;if(seen.has(cursor))throw Error('Pagination répétée');seen.add(cursor);}throw Error('Pagination trop longue');}
  async function call(name,fields){if(!token)throw Error('KAGGLE_API_TOKEN requis');if(!['save_notebook','get_notebook_session_status'].includes(name))throw Error('Outil non autorisé');const tool=(await list()).find(t=>t.name===name);if(!tool)throw Error('Outil absent');const r=await rpc('tools/call',{name,arguments:encodeRequest(tool,fields)});if(r.isError)throw Error('Kaggle a refusé la demande');return r;}
- return {list, status:async(owner,slug)=>{if(!slugPattern.test(owner)||!slugPattern.test(slug))throw Error('Slug invalide');return call('get_notebook_session_status',{user_name:owner,kernel_slug:slug});},launch:async(owner,confirm)=>{if(confirm!=='--confirm-free-quota')throw Error('Confirmation du quota gratuit requise');const fields=preflightRequest(owner,randomBytes(6).toString('hex'));const result=await call('save_notebook',fields);return {requestedSlug:fields.slug,result};}};
+ return {list, status:async(owner,slug)=>{if(typeof owner!=='string'||typeof slug!=='string'||!slugPattern.test(owner)||!slugPattern.test(slug))throw Error('Slug invalide');return call('get_notebook_session_status',{user_name:owner,kernel_slug:slug});},launch:async(owner,confirm)=>{if(confirm!=='--confirm-free-quota')throw Error('Confirmation du quota gratuit requise');const fields=preflightRequest(owner,randomBytes(6).toString('hex'));const result=await call('save_notebook',fields);return {requestedSlug:fields.slug,result};}};
 }
 async function main(){
  const [cmd='list',owner,arg]=process.argv.slice(2);
