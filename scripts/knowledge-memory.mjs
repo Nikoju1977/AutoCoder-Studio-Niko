@@ -1,0 +1,12 @@
+import {createKnowledgeMemory} from '../knowledge-memory.mjs';
+const [command,...args]=process.argv.slice(2);
+const path=process.env.NIKO_KNOWLEDGE_MEMORY_PATH;
+if(!path)throw Error('Set NIKO_KNOWLEDGE_MEMORY_PATH to a private local file outside the repository');
+const m=createKnowledgeMemory({path});
+let result;
+if(command==='ingest'&&args.length===2)result=await m.ingest(...args);
+else if(command==='search'&&args.length===1)result=await m.search(args[0]);
+else if(command==='remove'&&args.length===1)result=await m.remove(args[0]);
+else if(command==='status'&&!args.length)result=await m.status();
+else throw Error('Usage: ingest PMCID "public query" | search "query" | remove PMCID | status');
+console.log(JSON.stringify(result,null,2));

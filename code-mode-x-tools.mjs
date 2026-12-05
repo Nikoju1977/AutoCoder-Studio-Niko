@@ -5,7 +5,11 @@ import {listPublicRepo,listOwnerPage,parseRepo} from './code-mode-x-github.mjs';
 import {normalizeCatalog} from './code-mode-x-catalog.mjs';
 import {simulateCircuit} from './quantum-core.mjs';
 import {readConnector} from './code-mode-x-connectors.mjs';
+import {searchKnowledge} from './knowledge-engine.mjs';
+import {readOpenArticle} from './knowledge-documents.mjs';
 const definitions=Object.freeze({
+ 'knowledge.read':{description:'Lire les passages pertinents d’un article PMC sous licence autorisée',permission:'knowledge.public.read',network:true,fields:{pmcid:'string',query:'string'}},
+ 'knowledge.search':{description:'Recherche bibliographique publique, sans envoyer les fichiers du projet',permission:'knowledge.public.read',network:true,fields:{query:'string'}},
  'quantum.simulate':{description:'Simulation idéale de circuit quantique',permission:'quantum.compute',network:false,fields:{circuit:'json-string'}},
  'connector.read':{description:'Lecture REST de connecteur autorisé',permission:'connector.public.read',network:true,fields:{id:'string',repo:'optional-string'}},
  'project.audit':{description:'Contrôles statiques des fichiers sélectionnés',permission:'project.read',network:false,fields:{}},
@@ -25,7 +29,7 @@ function validateArgs(d,args){
  }
 }
 export function createNativeBus({project=null,permissions=['project.read'],maxCalls=10,fetchImpl,signal}={}){
- if(!Array.isArray(permissions)||permissions.some(p=>!['project.read','github.public.read','quantum.compute','connector.public.read'].includes(p))||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>20)throw Error('Politique invalide');
+ if(!Array.isArray(permissions)||permissions.some(p=>!['project.read','github.public.read','quantum.compute','connector.public.read','knowledge.public.read'].includes(p))||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>20)throw Error('Politique invalide');
  const allowed=new Set(permissions);let calls=0;
  const records=[];
  const local=()=>{if(!project?.files?.length)throw Error('Charger un projet');validateFiles(project.files);return project;};
@@ -39,6 +43,8 @@ export function createNativeBus({project=null,permissions=['project.read'],maxCa
    const call=++calls;let result;
    try{
     if(name==='quantum.simulate')result=simulateCircuit(JSON.parse(args.circuit));
+    else if(name==='knowledge.read')result=await readOpenArticle(args.pmcid,args.query,{fetchImpl,signal});
+    else if(name==='knowledge.search')result=await searchKnowledge(args.query,{fetchImpl,signal});
     else if(name==='connector.read')result=await readConnector(args.id,args.repo===undefined?{}:{repo:args.repo},{fetchImpl,signal});
     else if(name==='project.audit')result=audit(local().files);
     else if(name==='project.roadmap')result=improvementPlan(local());
