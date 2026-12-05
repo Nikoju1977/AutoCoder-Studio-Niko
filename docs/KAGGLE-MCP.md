@@ -10,3 +10,7 @@ Client local Node.js 20+ (sans dépendance npm additionnelle), endpoint officiel
 Les schémas sont découverts à l'exécution. En cas de divergence, le client refuse la requête. Le champ enable_gpu est documenté mais déprécié par Kaggle : le choix du modèle de GPU et la gratuité effective ne sont pas garantis par le MCP. Ne pas lancer si un quota gratuit n'est pas confirmé. Le client ne lance pas encore les poids médicaux. Les résultats restent à valider sur le service réel.
  
 Pour OAuth sans jeton manuel dans Gemini CLI : `gemini mcp add --transport http kaggle https://www.kaggle.com/mcp`, puis `/mcp auth kaggle` dans Gemini. Documentation https://www.kaggle.com/docs/mcp.
+
+## Lancement depuis GitHub Actions
+
+Créer un jeton KGAT depuis https://www.kaggle.com/settings, puis l'enregistrer comme secret Actions `KAGGLE_API_TOKEN` dans les paramètres de ce dépôt. Ne jamais le publier dans un commit ou une conversation. Après fusion sur main, ouvrir Actions > Kaggle MCP - GPU preflight > Run workflow, entrer son identifiant Kaggle et confirmer un quota GPU gratuit disponible. Le workflow s'exécute uniquement sur main, ne publie pas les réponses du notebook et ne traite aucune donnée médicale. La soumission ne constitue pas une preuve d'exécution: vérifier le résultat dans Kaggle. Utiliser uniquement le runner standard dans les limites gratuites applicables.
