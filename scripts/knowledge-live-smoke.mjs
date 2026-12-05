@@ -4,7 +4,7 @@ const query='machine learning';
 const expected=['crossref','europepmc','datacite'];
 let result;
 for(let attempt=1;attempt<=2;attempt++){
- result=await searchKnowledge(query,{timeoutMs:5000});
+ result=await searchKnowledge(query,{timeoutMs:15000});
  console.log(JSON.stringify({attempt,sources:result.sources,referenceCount:result.references.length,coverage:Object.fromEntries(expected.map(id=>[id,result.references.filter(r=>r.sources.includes(id)).length]))}));
  if(!result.partial&&expected.every(id=>result.references.some(r=>r.sources.includes(id))))break;
  if(attempt===1)await new Promise(resolve=>setTimeout(resolve,3000));

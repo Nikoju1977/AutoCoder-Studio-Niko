@@ -38,7 +38,7 @@ test('knowledge tool is opt-in and accessible via native gateway',async()=>{
  await assert.rejects(denied.call('knowledge.search',{query:'signal processing'}),/TOOL_DENIED/);
  assert.equal(calls,0);
  const client=createClient(createGateway({permissions:['knowledge.public.read'],fetchImpl}).dispatch);
- const list=await client.list();assert.deepEqual(list.tools.map(x=>x.name),['knowledge.search']);
+ const list=await client.list();assert.deepEqual(list.tools.map(x=>x.name),['knowledge.read','knowledge.search']);
  const r=await client.call('knowledge.search',{query:'signal processing'});
  assert.equal(calls,3);assert.equal(r.references[0].doi,'10.1234/ghi');
  await assert.rejects(client.call('knowledge.search',{query:'abc',url:'https://example.com'}),/TOOL_FAILED/);

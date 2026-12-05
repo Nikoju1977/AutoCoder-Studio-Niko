@@ -6,7 +6,9 @@ import {normalizeCatalog} from './code-mode-x-catalog.mjs';
 import {simulateCircuit} from './quantum-core.mjs';
 import {readConnector} from './code-mode-x-connectors.mjs';
 import {searchKnowledge} from './knowledge-engine.mjs';
+import {readOpenArticle} from './knowledge-documents.mjs';
 const definitions=Object.freeze({
+ 'knowledge.read':{description:'Lire les passages pertinents d’un article PMC sous licence autorisée',permission:'knowledge.public.read',network:true,fields:{pmcid:'string',query:'string'}},
  'knowledge.search':{description:'Recherche bibliographique publique, sans envoyer les fichiers du projet',permission:'knowledge.public.read',network:true,fields:{query:'string'}},
  'quantum.simulate':{description:'Simulation idéale de circuit quantique',permission:'quantum.compute',network:false,fields:{circuit:'json-string'}},
  'connector.read':{description:'Lecture REST de connecteur autorisé',permission:'connector.public.read',network:true,fields:{id:'string',repo:'optional-string'}},
@@ -41,6 +43,7 @@ export function createNativeBus({project=null,permissions=['project.read'],maxCa
    const call=++calls;let result;
    try{
     if(name==='quantum.simulate')result=simulateCircuit(JSON.parse(args.circuit));
+    else if(name==='knowledge.read')result=await readOpenArticle(args.pmcid,args.query,{fetchImpl,signal});
     else if(name==='knowledge.search')result=await searchKnowledge(args.query,{fetchImpl,signal});
     else if(name==='connector.read')result=await readConnector(args.id,args.repo===undefined?{}:{repo:args.repo},{fetchImpl,signal});
     else if(name==='project.audit')result=audit(local().files);

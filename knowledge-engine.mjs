@@ -22,7 +22,7 @@ const sources=[
  }}
 ];
 async function readJson(response){
- if(!response.ok||!response.body)throw Error('Upstream unavailable');
+ if(!response.ok||!response.body)throw Error('HTTP '+response.status);
  const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw='';
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>256000){await reader.cancel();throw Error('Response limit');}raw+=decoder.decode(value,{stream:true});}return JSON.parse(raw+decoder.decode());}
  finally{reader.releaseLock();}
@@ -31,9 +31,9 @@ export async function searchKnowledge(query,{fetchImpl=globalThis.fetch,timeoutM
  const q=validateKnowledgeQuery(query);
  const results=await Promise.all(sources.map(async s=>{
   const c=new AbortController(),cancel=()=>c.abort();if(signal?.aborted)cancel();signal?.addEventListener('abort',cancel,{once:true});
-  const timer=setTimeout(cancel,Math.min(5000,Math.max(1,timeoutMs)));
+  const timer=setTimeout(cancel,Math.min(15000,Math.max(1,timeoutMs)));
   try{const response=await fetchImpl(s.url(q),{method:'GET',redirect:'error',credentials:'omit',headers:{Accept:'application/json'},signal:c.signal});return {source:s.id,status:'ok',rows:s.parse(await readJson(response))};}
-  catch{return {source:s.id,status:'unavailable',rows:[]};}
+  catch(e){return {source:s.id,status:'unavailable',reason:c.signal.aborted?'timeout-or-cancelled':/^HTTP \d{3}$/.test(e?.message)?e.message:'network-or-invalid-response',rows:[]};}
   finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
  }));
  const byDoi=new Map();
@@ -54,5 +54,5 @@ export async function searchKnowledge(query,{fetchImpl=globalThis.fetch,timeoutM
   const titleMatches=[...terms].filter(t=>titleWords.has(t)).length;
   return {...row,relevanceScore:terms.size?Math.round(100*titleMatches/terms.size):0};
  }).sort((a,b)=>b.relevanceScore-a.relevanceScore||b.sources.length-a.sources.length||a.doi.localeCompare(b.doi)).slice(0,12);
- return {kind:'bibliographic-metadata',ranking:'title-token-overlap; not evidence quality',references,sources:results.map(({source,status})=>({source,status})),partial:results.some(r=>r.status!=='ok')};
+ return {kind:'bibliographic-metadata',ranking:'title-token-overlap; not evidence quality',references,sources:results.map(({source,status,reason})=>({source,status,...(reason?{reason}:{})})),partial:results.some(r=>r.status!=='ok')};
 }
