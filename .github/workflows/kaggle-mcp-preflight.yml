@@ -38,4 +38,6 @@ jobs:
             echo "::error::Configurer le secret KAGGLE_API_TOKEN dans GitHub Actions."
             exit 1
           fi
-          node scripts/kaggle-mcp.mjs preflight "$KAGGLE_OWNER" --confirm-free-quota
+          node scripts/kaggle-mcp.mjs preflight "$KAGGLE_OWNER" --confirm-free-quota > "$RUNNER_TEMP/kaggle-preflight.json"
+          rm -f "$RUNNER_TEMP/kaggle-preflight.json"
+          echo "Soumission MCP reçue. Vérifier la session privée dans Kaggle; exécution non confirmée."
