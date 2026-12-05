@@ -15,6 +15,10 @@ const sources=[
  {id:'europepmc',url:q=>'https://www.ebi.ac.uk/europepmc/webservices/rest/search?'+new URLSearchParams({query:q,format:'json',resultType:'lite',pageSize:'5'}),parse:data=>{
   if(!Array.isArray(data?.resultList?.result))throw Error('Invalid response');
   return data.resultList.result.slice(0,5).map(x=>({source:'europepmc',title:clean(x?.title),doi:doiOf(x?.doi),year:yearOf(x?.pubYear),licenseLinks:[]}));
+ }},
+ {id:'datacite',url:q=>'https://api.datacite.org/dois?'+new URLSearchParams({query:q,'page[size]':'5','fields[dois]':'doi,titles,publicationYear,rightsList'}),parse:data=>{
+  if(!Array.isArray(data?.data))throw Error('Invalid response');
+  return data.data.slice(0,5).map(x=>{const a=x?.attributes;return {source:'datacite',title:clean(a?.titles?.[0]?.title),doi:doiOf(a?.doi),year:yearOf(a?.publicationYear),licenseLinks:(Array.isArray(a?.rightsList)?a.rightsList:[]).slice(0,5).map(l=>licenseOf(l?.rightsUri)).filter(Boolean)};});
  }}
 ];
 async function readJson(response){
@@ -32,10 +36,23 @@ export async function searchKnowledge(query,{fetchImpl=globalThis.fetch,timeoutM
   catch{return {source:s.id,status:'unavailable',rows:[]};}
   finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
  }));
- const seen=new Set(),references=[];
+ const byDoi=new Map();
  for(const result of results)for(const row of result.rows){
-  if(!row.title||!row.doi||seen.has(row.doi))continue;
-  seen.add(row.doi);references.push({...row,url:'https://doi.org/'+row.doi,rightsVerified:false});
+  if(!row.title||!row.doi)continue;
+  const prior=byDoi.get(row.doi);
+  if(prior){
+   if(!prior.sources.includes(row.source))prior.sources.push(row.source);
+   prior.licenseLinks=[...new Set([...prior.licenseLinks,...row.licenseLinks])];
+   if(prior.year===null)prior.year=row.year;
+  }else byDoi.set(row.doi,{...row,sources:[row.source],url:'https://doi.org/'+row.doi,rightsVerified:false});
+ 
  }
- return {kind:'bibliographic-metadata',references,sources:results.map(({source,status})=>({source,status})),partial:results.some(r=>r.status!=='ok')};
+ const words=s=>new Set(s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]{3,}/gu)||[]);
+ const terms=words(q);
+ const references=[...byDoi.values()].map(row=>{
+  const titleWords=words(row.title);
+  const titleMatches=[...terms].filter(t=>titleWords.has(t)).length;
+  return {...row,relevanceScore:terms.size?Math.round(100*titleMatches/terms.size):0};
+ }).sort((a,b)=>b.relevanceScore-a.relevanceScore||b.sources.length-a.sources.length||a.doi.localeCompare(b.doi)).slice(0,12);
+ return {kind:'bibliographic-metadata',ranking:'title-token-overlap; not evidence quality',references,sources:results.map(({source,status})=>({source,status})),partial:results.some(r=>r.status!=='ok')};
 }

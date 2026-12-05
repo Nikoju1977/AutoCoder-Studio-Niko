@@ -3,11 +3,11 @@ import {createNativeBus} from './code-mode-x-tools.mjs';
 export const PROTOCOL='studio-niko-tools/1';
 const ID=/^[A-Za-z0-9_-]{1,64}$/;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
-const permitted=new Set(['project.read','quantum.compute']);
+const permitted=new Set(['project.read','quantum.compute','knowledge.public.read']);
 const encode=x=>new TextEncoder().encode(JSON.stringify(x)).length;
-export function createGateway({project=null,permissions=['project.read'],app='local',maxCalls=10}={}){
+export function createGateway({project=null,permissions=['project.read'],app='local',maxCalls=10,fetchImpl,signal}={}){
  if(typeof app!=='string'||!ID.test(app)||!Array.isArray(permissions)||permissions.some(p=>!permitted.has(p)))throw Error('Invalid local operator policy');
- const bus=createNativeBus({project,permissions,maxCalls});
+ const bus=createNativeBus({project,permissions,maxCalls,fetchImpl,signal});
  const allowed=new Set(bus.list().map(t=>t.name));
  let requests=0;
  return Object.freeze({async dispatch(req){
