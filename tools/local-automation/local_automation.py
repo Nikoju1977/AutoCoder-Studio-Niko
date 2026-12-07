@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Studio Niko local automation toolkit. Python 3.9+. No cloud deployment.
 Usage: python local_automation.py list | fetch TOOL | start TOOL | stop TOOL | status | test TOOL | guide TOOL
-Docker commands are local only; start one managed container at a time.
+Docker commands use a local daemon and internal network; start one managed container at a time.
+Images must be imported or downloaded manually before starting.
 """
 import argparse
 import os
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import urllib.request
 import urllib.error
-import webbrowser
 
 CATALOG = {
     "activepieces": ("activepieces/activepieces", "https://www.activepieces.com/docs/install/options/docker"),
@@ -35,6 +36,38 @@ DIRECT = {
     "temporal": (8233, ["-p","127.0.0.1:8233:8233","-p","127.0.0.1:7233:7233","temporalio/temporal:latest","server","start-dev","--ip","0.0.0.0"]),
 }
 LABEL="studio-niko.local-automation=true"
+NETWORK="niko-zero-cost-internal"
+STRICT_LABEL="studio-niko.zero-cost=v1"
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("Redirect blocked: local endpoint only")
+
+
+def require_local_docker():
+    if os.environ.get("DOCKER_HOST") or os.environ.get("DOCKER_CONTEXT"):
+        raise RuntimeError("Unset DOCKER_HOST and DOCKER_CONTEXT; remote overrides forbidden")
+    endpoint=run(["docker","context","inspect","--format","{{.Endpoints.docker.Host}}"],True).strip()
+    if not endpoint.startswith(("unix://","npipe://")):
+        raise RuntimeError("Remote Docker endpoint forbidden")
+
+
+def ensure_network():
+    names=run(["docker","network","ls","--format","{{.Name}}"],True).splitlines()
+    if NETWORK not in names:
+        run(["docker","network","create","--driver","bridge","--internal","--label",STRICT_LABEL,NETWORK])
+    net=json.loads(run(["docker","network","inspect",NETWORK],True))[0]
+    if not net.get("Internal") or net.get("Driver")!="bridge" or (net.get("Labels") or {}).get("studio-niko.zero-cost")!="v1":
+        raise RuntimeError("Unsafe network; start refused")
+    if net.get("Containers"):
+        raise RuntimeError("Isolation network is already occupied; start refused")
+
+
+def strict_command(tool, args):
+    proxies=["HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","FTP_PROXY","NO_PROXY","http_proxy","https_proxy","all_proxy","ftp_proxy","no_proxy"]
+    env=[item for key in proxies for item in ("-e",key+"=")]
+    return ["docker","run","-d","--rm","--pull=never","--network",NETWORK,"--security-opt","no-new-privileges","--cap-drop","NET_RAW","--name",name(tool),"--label",LABEL,"--label",STRICT_LABEL,"--log-opt","max-size=10m","--log-opt","max-file=2",*env,*args]
+
 
 def run(args, capture=False):
     if not shutil.which(args[0]):
@@ -42,7 +75,7 @@ def run(args, capture=False):
     return subprocess.run(args, check=True, text=True, capture_output=capture).stdout or ""
 
 def name(tool):
-    return "niko-local-" + tool
+    return "niko-zero-" + tool
 
 def managed_running():
     return run(["docker","ps","--filter","label="+LABEL,"--format","{{.Names}}"], True).splitlines()
@@ -57,6 +90,7 @@ def main():
             print(tool, "direct (not runtime-tested)" if tool in DIRECT else "manual setup", "https://github.com/"+repo)
         return
     if a.action=="status":
+        require_local_docker()
         run(["docker","ps","-a","--filter","label="+LABEL])
         return
     if not a.tool:
@@ -65,7 +99,6 @@ def main():
     repo, guide=CATALOG[tool]
     if a.action=="guide":
         print(guide)
-        webbrowser.open(guide)
         return
     if a.action=="fetch":
         root=Path.home()/".studio-niko"/"automation-sources"
@@ -81,27 +114,32 @@ def main():
     url="http://127.0.0.1:"+str(port)
     if a.action=="test":
         try:
-            with urllib.request.urlopen(url,timeout=10) as response:
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+            with opener.open(url,timeout=10) as response:
                 print("HTTP response",response.status,"; not a workflow execution test.")
         except urllib.error.HTTPError as error:
             if error.code not in (401,403):
                 raise
             print("HTTP",error.code,"; service reachable, authentication required.")
         return
+    require_local_docker()
     existing=run(["docker","ps","-a","--filter","label="+LABEL,"--format","{{.Names}}"],True).splitlines()
     if a.action=="stop":
-        if name(tool) not in existing:
+        targets=[n for n in (name(tool),"niko-local-"+tool) if n in existing]
+        if not targets:
             raise RuntimeError("No managed container found")
-        run(["docker","stop",name(tool)])
+        for target in targets:
+            run(["docker","stop",target])
         return
     if managed_running():
         raise RuntimeError("Stop the running managed service first (4 GB RAM profile).")
     if name(tool) in existing:
-        run(["docker","start",name(tool)])
-    else:
-        run(["docker","run","-d","--name",name(tool),"--label",LABEL,"--log-opt","max-size=10m","--log-opt","max-file=2",*args])
+        raise RuntimeError("Existing strict container; inspect and remove manually before starting")
+    ensure_network()
+    run(strict_command(tool,args))
     print("Container requested:",url,"; run test after startup.")
-    print("Use only local providers and trusted workflows; outbound paid APIs are not automatically blocked.")
+    print("Internal network; no automatic image pulls or external proxy variables.")
+    print("Host/browser services are outside this guard. For a strict offline session, disconnect host Internet.")
 
 if __name__=="__main__":
     try:
